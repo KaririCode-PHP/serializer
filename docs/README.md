@@ -1,74 +1,38 @@
-# KaririCode\Serializer — Architecture Documentation
+# KaririCode\Serializer — Documentation
 
-**Version:** 3.1.0 | **ARFA:** 1.3 | **QD:** V4.0
-
-## Architecture Overview
+## Architecture
 
 ```
-┌──────────────────────────────────────────────────────────────┐
-│                     SerializerEngine                         │
-│  ┌──────────────┐   ┌─────────┐   ┌──────────────────────┐  │
-│  │ EncoderReg.  │──▶│ Encoder │──▶│ SerializationResult  │  │
-│  │ (4 formats)  │   │ (JSON/  │   │ (payload + metadata) │  │
-│  └──────────────┘   │ XML/..) │   └──────────────────────┘  │
-│                     └─────────┘                              │
-└────────────┬─────────────────────────────────────────────────┘
-             │
-  ┌──────────▼───────────┐
-  │ AttributeSerializer   │   #[Serialize(name: 'first_name', groups: ['api'])]
-  │ (Object ↔ String)    │
-  └──────────────────────┘
+array data ─────────────────────────────► SerializerEngine::serialize(data, format, parameters)
+                                             │  EncoderRegistry::resolve(format) ─► Encoder
+object + #[Serialize] ─► AttributeSerializer │  FormatContext (defaults, then the call's parameters)
+   PropertyInspector (kariricode/contract)   │  PlainData: backed enums, SerializableData; the rest refused
+   SerializedProperties (the handler) ───────┤  SerializationStartedEvent ─► observer
+                                             │  Encoder::encode(plain data) ─► payload
+                                             └  SerializationResult ─► caller; SerializationCompletedEvent ─► observer
+
+payload ────────────────────────────────► SerializerEngine::deserialize(payload, format, parameters)
+                                             │  Encoder::decode ─► array (strict grammar, MalformedPayloadException)
+array ─► AttributeSerializer::hydrate ───────┤  declared properties only, PropertyType (no coercion)
+   PropertyChangeApplier ─► a copy ◄─────────┘
+
+encoders: JsonEncoder, XmlEncoder (XmlBuilder, XmlTree), CsvEncoder (CsvReader), QueryStringEncoder (QueryStringParser)
+kariricode/processor-pipeline ─► SerializationProcessor (array to payload), DeserializationProcessor (payload to array)
+kariricode/contract container ─► SerializerServiceProvider: registry, engine, AttributeSerializer
 ```
 
-## ARFA 1.3 Compliance
+## Index
 
-| Principle | Implementation |
-|-----------|----------------|
-| P1 Immutable State | SerializationContextImpl is `final readonly`, with-methods return new instances |
-| P2 Reactive Flow | Encoder delegation pipeline |
-| P3 Adaptive Context | Context carries format, parameters, pretty-print flag |
-| P4 Protocol Agnostic | Multi-format: JSON, XML, CSV, QueryString |
-| P5 Observability | SerializationStarted/CompletedEvent |
-
-## Role in Infrastructure Pipeline
-
-```
-Object ↔ Normalizer ↔ Array ↔ ★ Serializer ★ ↔ String (JSON/XML/CSV)
-```
-
-**Serializer encodes/decodes arrays into wire format strings.**
-It receives already-normalized data (primitives and arrays) from the Normalizer
-and converts them to format-specific strings for transport.
-
-## Directory Structure
-
-```
-src/
-├── Attribute/          #[Serialize] PHP 8.4 attribute (name, groups, ignore)
-├── Configuration/      SerializerConfiguration (defaultFormat, prettyPrint)
-├── Contract/           Encoder, SerializationContext, EncoderRegistry
-├── Core/               SerializerEngine, SerializationContextImpl, InMemoryEncoderRegistry, AttributeSerializer
-├── Encoder/            JsonEncoder, XmlEncoder, CsvEncoder, QueryStringEncoder
-├── Event/              Started/Completed events
-├── Exception/          SerializationException
-├── Integration/        ProcessorBridge (ARFA 1.3)
-├── Provider/           SerializerServiceProvider (4 formats)
-└── Result/             SerializationResult
-```
-
-## Documentation Index
-
-| Document | Description |
-|----------|-------------|
-| [ADR-001](adr/ADR-001-encoder-registry-pattern.md) | Encoder registry pattern |
-| [ADR-002](adr/ADR-002-attribute-serialization-groups.md) | Serialization groups |
-| [ADR-003](adr/ADR-003-zero-dependency-encoders.md) | Zero-dependency encoder strategy |
-| [SPEC-001](spec/SPEC-001-serializer-engine.md) | Serializer engine specification |
-| [SPEC-002](spec/SPEC-002-encoder-reference.md) | Encoder reference (4 formats) |
-| [QD-V40](quality/QD-V40-COMPLIANCE.md) | Quality Directive V4.0 compliance |
-
-## References
-
-- RFC 8259 (JSON), RFC 4180 (CSV), RFC 3986 (URL encoding)
-- ARFA 1.3 Specification §5.3 — DPO Processing Algorithm
-- *Framework Design Guidelines* (Cwalina & Abrams) — Extension point design
+| Document | Subject |
+|---|---|
+| [ADR-001](adr/ADR-001-encoders-registry-and-parameters.md) | Encoders behind a registry, one format each; parameters through typed readers |
+| [ADR-002](adr/ADR-002-plain-data-or-a-refusal.md) | Plain data or a refusal: what the serializer writes and returns |
+| [ADR-003](adr/ADR-003-attributes-through-the-inspection-ports.md) | Opt-in `#[Serialize]` through the kariricode/contract Inspection ports; payloads into type-checked copies |
+| [ADR-004](adr/ADR-004-error-codes-and-families.md) | Error codes SER 3500–3599 on the exception families |
+| [ADR-005](adr/ADR-005-xml-without-document-types.md) | XML without document types; attributes, text and lists |
+| [ADR-006](adr/ADR-006-observer-and-contract-integrations.md) | The observer, the contract Processor, Serializer and ServiceProvider |
+| [ADR-007](adr/ADR-007-toolchain-through-kcode.md) | Quality gates through KaririCode Devkit |
+| [ADR-008](adr/ADR-008-csv-and-query-strings-without-losses.md) | CSV per RFC 4180 and query strings without `parse_str()` |
+| [SPEC-001](spec/SPEC-001-serialization-engine.md) | The engine: registry, context, plain data, results, events, attributes, integrations |
+| [SPEC-002](spec/SPEC-002-format-reference.md) | The four formats |
+| [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

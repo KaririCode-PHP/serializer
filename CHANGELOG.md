@@ -1,0 +1,154 @@
+# Changelog
+
+All notable changes to `kariricode/serializer` are documented here. The
+format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
+and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.0.0] — 2026-11-28
+
+A new line, built from the September 2026 component tarball (whose
+docblocks called it 3.1.0; never published) and the published 1.1.0
+(March 2026), and brought to KaririCode Specification V4.3.3. The
+tarball's code was ahead (RFC 4180 reading with `fgetcsv()`, XML read
+without network access, events actually emitted); 1.1.0 had the larger
+test suite. Read the upgrade notes below before updating from either.
+
+### Spec V4.3.3 conformance (2026-11-28)
+
+**Breaking**
+
+- PHP 8.4 with the dom, libxml and mbstring extensions. Requires
+  `kariricode/contract` ^2.12 and `kariricode/exception` ^2.0.2;
+  `kariricode/property-inspector` ^3.0 is a suggestion for attribute
+  serialization, no longer a requirement (ADR-003).
+- `Encoder`: `format()` replaces `getFormat()` and `supports()` is gone;
+  an encoder receives plain data (ADR-001, ADR-002).
+- `SerializationContext`: the properties `$format` and `$parameters`
+  replace `getFormat()` and `getParameters()`; `parameter()` replaces
+  `getParameter()`; typed readers `stringParameter()`, `boolParameter()`
+  and `intParameter()` with a range; `withFormat()` and
+  `withParameters()` are gone. `SerializationContextImpl` is
+  `Core\FormatContext`, built with `new`.
+- `SerializerEngine`: all constructor arguments are optional
+  (`new SerializerEngine()` registers the four formats); `registry` and
+  `configuration` are public properties; an `observer` closure receives
+  events.
+- `SerializationResult`: `data` replaces `originalData`; `getPayload()`,
+  `getFormat()`, `getOriginalData()` and `getPayloadSize()` are the
+  properties `payload`, `format`, `data` and `payloadSize()`.
+- Data that is not plain is refused instead of written as something
+  else: objects other than backed enums and kariricode/contract
+  `SerializableData`, pure enum cases, INF and NAN, nesting past `depth`
+  (512 unless set), reference cycles (ADR-002).
+- `#[Serialize]` opts a property in: properties without it are no longer
+  serialized, and `ignore` is gone. `AttributeSerializer` takes a
+  contract `PropertyInspector` and `PropertyChangeApplier`; its
+  `deserialize()` takes a target instance instead of a class name and
+  returns a copy of it, writing only declared properties with values
+  that fit their types; `hydrate()` does the same from an array
+  (ADR-003). An object whose class declares no `#[Serialize]` property
+  throws.
+- `ProcessorBridge`, which returned a `SerializationResult`, is replaced
+  by `Integration\SerializationProcessor` (contract `Processor` and
+  `Serializer`, the payload) and `Integration\DeserializationProcessor`
+  (the array); `SerializerServiceProvider` implements the contract
+  `ServiceProvider` instead of offering factory methods (ADR-006).
+  `SerializationStartedEvent` and `SerializationCompletedEvent` carry an
+  `Operation`; the completed event has no `$timestamp`.
+- Exceptions carry SER codes 3500–3599 on the kariricode/exception
+  families (ADR-004): `InvalidFormatException`,
+  `InvalidAttributeException`, `UnencodableDataException`,
+  `MalformedPayloadException`, `PayloadMismatchException`,
+  `ConfigurationException`, `UnsupportedInputException`;
+  `SerializationException` is removed.
+- Text formats write booleans as `true` and `false` (`false` was an
+  empty string in XML and CSV and `0` in query strings), null as an
+  empty value (query strings dropped the key), floats in their shortest
+  exact form with `.0` when integral (all three rounded to 14 digits,
+  so 0.1 + 0.2 became 0.3).
+- CSV ends records with CRLF unless `line_break` is "\n", quotes a field
+  only when it holds the separator, the enclosure or a line break, and
+  refuses records with other keys, ragged records and nested arrays
+  (ADR-008).
+- XML writes integer keys as `<item>` as before, but reads `<item>`
+  siblings back as a list, attributes as `@name` keys and text beside
+  elements as `#`; keys that are not XML names and text with characters
+  XML 1.0 forbids are refused (ADR-005).
+- Query strings are read by `Core\QueryStringParser` instead of
+  `parse_str()`: names keep their dots and spaces (ADR-008).
+- JSON reads big integers as strings by default (JSON_BIGINT_AS_STRING)
+  and writes 1.0 as 1.0 (JSON_PRESERVE_ZERO_FRACTION).
+
+**Added**
+
+- `hydrate()`; deserialization into readonly DTOs, nested DTOs included;
+  values of backed enum properties read from their case values.
+- Serialization groups on deserialization, to limit what a payload may
+  set.
+- Nested objects that declare `#[Serialize]` are serialized, in lists
+  too; `SerializableData` objects anywhere in the data.
+- CSV `escape_formulas`, `bom` and `line_break`; XML attributes and
+  text; JSON `flags` and `depth`; a `depth` limit for every format.
+- Events emitted to an optional observer (1.1.0 declared them and never
+  emitted them).
+- The quality gates through KaririCode Devkit, CI, SBOM, security
+  checks (ADR-007); a conformance suite of 30 checks.
+
+**Changed**
+
+- Encoders are resolved before any event, and the data is checked before
+  the encoder runs, so a failure leaves no half-written output.
+- Error messages name formats, parameters, paths of keys and types, never
+  values or payload text.
+
+**Fixed**
+
+- CSV read in 1.1.0 split the text at line breaks before parsing, so a
+  quoted line break broke the record, and read backslash escapes RFC
+  4180 does not have; a record wider than the header made
+  `array_combine()` throw a `ValueError` (1.1.0) or was cut (the
+  tarball); narrower ones were padded with empty strings.
+- `fputcsv()` wrote nested arrays as "Array" with a warning, and fields
+  with spaces in quotes.
+- XML wrote text that held a control character, or was not UTF-8, as
+  an empty element (with a PHP warning for the former), and data with a
+  key that was not an XML name as a document with no root element at
+  all, with warnings and no exception.
+- `parse_str()` turned dots and spaces in names into underscores
+  ("user.name" became "user_name") and silently dropped variables past
+  `max_input_vars`; `http_build_query()` dropped null values and empty
+  arrays.
+- 1.1.0 set any property a payload named, including properties without
+  `#[Serialize]` and private ones (mass assignment), and coerced values
+  through reflection, so "false" set a bool property to true; the
+  tarball did the same without groups.
+- The 1.1.0 README showed `createSerializer()`, `encode()`,
+  `decode()` and `createConfiguration()`, which the code never had.
+
+## [1.1.0] — 2026-03-05
+
+`AttributeSerializer` through kariricode/property-inspector 2; 1.0.0
+(the same day) had four encoders and reflection of its own. See the git
+history.
+
+## Upgrading from 1.x or the tarball
+
+1. Rename `getFormat()` to `format()` in custom encoders and drop
+   `supports()`; read parameters with the typed readers.
+2. Build the engine with `new SerializerEngine()` (or pass your
+   registry); bind the provider to a container instead of calling its
+   factory methods.
+3. Put `#[Serialize]` on every property that should be serialized, and
+   drop `ignore: true`.
+4. Build an `AttributeSerializer` with a `PropertyInspector` and a
+   `PropertyChangeApplier` (`composer require
+   kariricode/property-inspector`), pass a target instance to
+   `deserialize()` and use the copy it returns; declare string
+   properties for XML, CSV and query-string payloads, or convert first.
+5. Read `$result->payload` and `$result->data`; replace
+   `ProcessorBridge` with `SerializationProcessor`.
+6. Convert objects to arrays (or implement `SerializableData`) before
+   serializing them; catch `SerializerException` or a family instead of
+   `SerializationException`.
+7. Expect `true`/`false` in text formats, CRLF in CSV, and the shapes of
+   SPEC-002 when reading XML and query strings.
