@@ -4,12 +4,28 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Contract;
 
+// ── Contract: EncoderRegistry ────────────────────────────────────────
+// Finds the encoder of a format by its name.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * Contract for format-encoder registries.
+ * Keeps one encoder per format name, so the engine and the processors
+ * resolve a format the application names in configuration or per call.
+ * Registering a format twice, or under an empty name, and resolving one
+ * no encoder was registered for throw InvalidFormatException.
  *
- * @package KaririCode\Serializer\Contract
- * @author  Walmir Silva <walmir.silva@kariricode.org>
- * @since   3.1.0 ARFA 1.3
+ * Preconditions: register at boot, before the registry is shared.
+ *
+ * Thread-safety: resolution only reads; registration writes.
+ *
+ * Side effects: register() adds to the registry.
+ *
+ * Example:
+ *
+ *     $registry->register(new NdjsonEncoder());
+ *     $registry->resolve('ndjson')->decode($payload, $context);
+ *
+ * References: ADR-001; SPEC-001 §2.
  */
 interface EncoderRegistry
 {
@@ -19,6 +35,8 @@ interface EncoderRegistry
 
     public function has(string $format): bool;
 
-    /** @return list<string> */
+    /**
+     * @return list<string>
+     */
     public function formats(): array;
 }

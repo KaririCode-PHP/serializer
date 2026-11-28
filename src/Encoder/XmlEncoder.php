@@ -4,119 +4,103 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Encoder;
 
+use DOMDocument;
 use KaririCode\Serializer\Contract\Encoder;
 use KaririCode\Serializer\Contract\SerializationContext;
-use KaririCode\Serializer\Exception\SerializationException;
+use KaririCode\Serializer\Core\XmlBuilder;
+use KaririCode\Serializer\Core\XmlTree;
+use KaririCode\Serializer\Exception\InvalidFormatException;
+use KaririCode\Serializer\Exception\MalformedPayloadException;
+
+// ── Encoder: XmlEncoder ──────────────────────────────────────────────
+// XML 1.0 in UTF-8, read without document types or network access.
+// ─────────────────────────────────────────────────────────────────────
 
 /**
- * Encodes/decodes arrays as application/xml via SimpleXMLElement + DOMDocument.
+ * Writes plain data as an XML document under a root element and reads
+ * documents back into the same shape (XmlBuilder and XmlTree): string
+ * keys are elements, integer keys <item> elements, '@' keys attributes
+ * and '#' an element's text. Reading refuses any document type
+ * declaration, so neither external entities (XXE) nor entity expansion
+ * can happen, never touches the network, and reports a document that is
+ * not well-formed with the line of the first error, never with its
+ * text. Values read back as strings.
  *
- * Uses `libxml_use_internal_errors` to suppress PHP notices on malformed XML decode.
- * Supports `root` and `pretty` context parameters.
+ * Preconditions: 'root' (an XML name, 'root' unless set) names the
+ * document element on writing; 'pretty' indents.
  *
- * @package KaririCode\Serializer\Encoder
- * @author  Walmir Silva <walmir.silva@kariricode.org>
- * @since   3.1.0 ARFA 1.3
+ * Thread-safety: stateless; around each read, libxml's internal-errors
+ * setting is saved and restored and its error buffer cleared.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $engine->serialize(['@id' => 7, 'name' => 'Ana', 'tags' => ['a', 'b']], 'xml')->payload;
+ *     // <?xml version="1.0" encoding="UTF-8"?>
+ *     // <root id="7"><name>Ana</name><tags><item>a</item><item>b</item></tags></root>
+ *
+ * References: XML 1.0 (Fifth Edition); OWASP XML External Entity Prevention Cheat Sheet; ADR-005; SPEC-002 §2.
  */
 final readonly class XmlEncoder implements Encoder
 {
-    /** @param array<mixed> $data */
     #[\Override]
-    public function encode(array $data, SerializationContext $context): string
-    {
-        $rootParam = $context->getParameter('root', 'root');
-        $rootTag = \is_string($rootParam) ? $rootParam : 'root';
-
-        try {
-            $xml = new \SimpleXMLElement("<{$rootTag}/>");
-            $this->arrayToXml($data, $xml);
-            $dom = new \DOMDocument('1.0', 'UTF-8');
-            $dom->preserveWhiteSpace = false;
-            $dom->formatOutput = (bool) $context->getParameter('pretty', false);
-            $xmlString = $xml->asXML();
-            if (! \is_string($xmlString) || $xmlString === '') {
-                throw SerializationException::encodingFailed('xml', 'asXML() returned empty.');
-            }
-            $dom->loadXML($xmlString);
-
-            return $dom->saveXML() ?: '';
-        } catch (\Throwable $e) {
-            throw SerializationException::encodingFailed('xml', $e->getMessage());
-        }
-    }
-
-    /** @return array<mixed> */
-    #[\Override]
-    public function decode(string $payload, SerializationContext $context): array
-    {
-        // Suppress PHP warnings emitted by SimpleXMLElement before throwing on invalid XML.
-        // Without this, `new SimpleXMLElement('not xml')` emits 3 PHP notices that CI
-        // treats as test-suite warnings (exit code 1 even with failOnWarning=false).
-        $prevErrors = libxml_use_internal_errors(true);
-
-        try {
-            $xml = new \SimpleXMLElement($payload, LIBXML_NOCDATA);
-            libxml_use_internal_errors($prevErrors);
-
-            return $this->xmlToArray($xml);
-        } catch (\Throwable $e) {
-            libxml_use_internal_errors($prevErrors);
-            libxml_clear_errors();
-
-            throw SerializationException::decodingFailed('xml', $e->getMessage());
-        }
-    }
-
-    #[\Override]
-    public function supports(string $format): bool
-    {
-        return $format === 'xml';
-    }
-
-    #[\Override]
-    public function getFormat(): string
+    public function format(): string
     {
         return 'xml';
     }
 
-    /** @param array<mixed> $data */
-    private function arrayToXml(array $data, \SimpleXMLElement $xml): void
+    #[\Override]
+    public function encode(array $data, SerializationContext $context): string
     {
-        foreach ($data as $key => $value) {
-            $tag = \is_int($key) ? 'item' : $key;
-            if (\is_array($value)) {
-                $child = $xml->addChild($tag);
-                if ($child !== null) {
-                    $this->arrayToXml($value, $child);
-                }
-            } else {
-                $strValue = \is_scalar($value) || $value === null ? (string) $value : '';
-                $xml->addChild($tag, htmlspecialchars($strValue, ENT_XML1));
-            }
-        }
+        $document = new DOMDocument('1.0', 'UTF-8');
+        $document->formatOutput = $context->boolParameter('pretty', false);
+        $root = XmlBuilder::element($document, $context->stringParameter('root', 'root'))
+            ?? throw InvalidFormatException::invalidParameter(format: $context->format, parameter: 'root', expected: 'an XML name', given: 'another string');
+        $document->appendChild($root);
+        XmlBuilder::fill(element: $root, data: $data, path: '', format: $context->format);
+
+        return (string) $document->saveXML();
     }
 
-    /** @return array<mixed> */
-    private function xmlToArray(\SimpleXMLElement $xml): array
+    #[\Override]
+    public function decode(string $payload, SerializationContext $context): array
     {
-        $result = [];
-        $children = $xml->children();
-        if ($children === null) {
-            return $result;
+        if (str_contains($payload, '<!DOCTYPE')) {
+            throw MalformedPayloadException::because(format: $context->format, reason: 'it declares a document type, which is refused');
         }
 
-        foreach ($children as $key => $child) {
-            $value = $child->count() > 0 ? $this->xmlToArray($child) : (string) $child;
-            if (isset($result[$key])) {
-                if (! \is_array($result[$key]) || ! isset($result[$key][0])) {
-                    $result[$key] = [$result[$key]];
-                }
-                $result[$key][] = $value;
-            } else {
-                $result[$key] = $value;
-            }
+        $document = self::parse(payload: $payload, format: $context->format);
+
+        if ($document->doctype !== null || $document->documentElement === null) {
+            throw MalformedPayloadException::because(format: $context->format, reason: 'it declares a document type, which is refused');
         }
 
-        return $result;
+        $value = XmlTree::value($document->documentElement);
+
+        return is_array($value) ? $value : ($value === '' ? [] : ['#' => $value]);
+    }
+
+    private static function parse(string $payload, string $format): DOMDocument
+    {
+        if ($payload === '') {
+            throw MalformedPayloadException::because(format: $format, reason: 'it is empty');
+        }
+
+        $document = new DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+        libxml_clear_errors();
+
+        try {
+            $loaded = $document->loadXML($payload, LIBXML_NONET);
+            $error = libxml_get_errors()[0] ?? null;
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
+        }
+
+        return $loaded
+            ? $document
+            : throw MalformedPayloadException::because(format: $format, reason: 'it is not well-formed (line ' . ($error->line ?? 0) . ')');
     }
 }

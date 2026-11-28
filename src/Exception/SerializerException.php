@@ -1,0 +1,39 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Serializer\Exception;
+
+use KaririCode\Exception\ErrorCode;
+use Throwable;
+
+// ── Exception: SerializerException ───────────────────────────────────
+// Marks every exception kariricode/serializer throws.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Lets a caller catch whatever this package throws with one type, while
+ * each concrete exception also belongs to one kariricode/contract family
+ * (Configuration, Protocol or Validation) through its kariricode/exception
+ * base.
+ *
+ * Preconditions: none.
+ *
+ * Thread-safety: implementations are exceptions, created per failure.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     try {
+ *         $engine->deserialize($body, 'json');
+ *     } catch (SerializerException $e) {
+ *         $code = $e->errorCode; // a SerializerCode case
+ *     }
+ *
+ * References: ADR-004.
+ */
+interface SerializerException extends Throwable
+{
+    public ErrorCode $errorCode { get; }
+}

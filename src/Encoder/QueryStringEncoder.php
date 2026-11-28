@@ -6,43 +6,95 @@ namespace KaririCode\Serializer\Encoder;
 
 use KaririCode\Serializer\Contract\Encoder;
 use KaririCode\Serializer\Contract\SerializationContext;
+use KaririCode\Serializer\Core\PlainData;
+use KaririCode\Serializer\Core\QueryStringParser;
+use KaririCode\Serializer\Core\ScalarText;
+use KaririCode\Serializer\Exception\UnencodableDataException;
+
+// ── Encoder: QueryStringEncoder ──────────────────────────────────────
+// application/x-www-form-urlencoded, nested the way PHP reads it.
+// ─────────────────────────────────────────────────────────────────────
 
 /**
- * Encodes/decodes data as RFC 3986-compliant URL query strings (application/x-www-form-urlencoded).
+ * Writes plain data as a query string, nesting with brackets
+ * ("tags%5B0%5D=a") and percent-encoding per RFC 3986, and reads query
+ * strings back with QueryStringParser. Scalars are written as the other
+ * text formats write them (null as an empty value, booleans as true and
+ * false), and nothing is dropped: http_build_query() would leave out
+ * null values and empty arrays, so an empty nested array is refused, as
+ * is a key that is empty or holds a bracket, which would read back as
+ * nesting. Every value reads back as a string.
  *
- * @package KaririCode\Serializer\Encoder
- * @author  Walmir Silva <walmir.silva@kariricode.org>
- * @since   3.1.0 ARFA 1.3
+ * Preconditions: 'depth' (512 unless set) bounds the nesting of names on
+ * reading.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $engine->serialize(['q' => 'a b', 'page' => 2, 'tags' => ['x', 'y']], 'query_string')->payload;
+ *     // 'q=a%20b&page=2&tags%5B0%5D=x&tags%5B1%5D=y'
+ *
+ * References: RFC 3986 §2.1; WHATWG URL Standard; ADR-008; SPEC-002 §4.
  */
 final readonly class QueryStringEncoder implements Encoder
 {
-    /** @param array<mixed> $data */
+    #[\Override]
+    public function format(): string
+    {
+        return 'query_string';
+    }
+
     #[\Override]
     public function encode(array $data, SerializationContext $context): string
     {
-        return http_build_query($data, '', '&', PHP_QUERY_RFC3986);
+        return implode('&', self::pairs(data: $data, name: '', path: '', format: $context->format));
     }
 
-    /** @return array<mixed> */
     #[\Override]
     public function decode(string $payload, SerializationContext $context): array
     {
-        /** @var array<string, mixed> $result */
-        $result = [];
-        parse_str($payload, $result);
-
-        return $result;
+        return QueryStringParser::parse(query: $payload, depth: $context->intParameter(name: 'depth', default: 512, minimum: 1, maximum: 2_147_483_647), format: $context->format);
     }
 
-    #[\Override]
-    public function supports(string $format): bool
+    /**
+     * @param array<array-key, mixed> $data
+     *
+     * @return list<string>
+     */
+    private static function pairs(array $data, string $name, string $path, string $format): array
     {
-        return $format === 'query_string';
+        $pairs = [];
+
+        /** @var mixed $value */
+        foreach ($data as $key => $value) {
+            $at = PlainData::join($path, $key);
+
+            if (is_string($key) && ($key === '' || strpbrk($key, '[]') !== false)) {
+                throw UnencodableDataException::cannotHold(format: $format, path: $at, what: 'a key that is empty or holds a bracket (it would read back as nesting)');
+            }
+
+            $full = $name === '' ? rawurlencode((string) $key) : $name . '%5B' . rawurlencode((string) $key) . '%5D';
+            array_push($pairs, ...self::pair(name: $full, value: $value, path: $at, format: $format));
+        }
+
+        return $pairs;
     }
 
-    #[\Override]
-    public function getFormat(): string
+    /**
+     * @return list<string>
+     */
+    private static function pair(string $name, mixed $value, string $path, string $format): array
     {
-        return 'query_string';
+        if (!is_array($value)) {
+            /** @var bool|int|float|string|null $value plain data: arrays are handled below */
+            return [$name . '=' . rawurlencode(ScalarText::of($value))];
+        }
+
+        return $value !== []
+            ? self::pairs(data: $value, name: $name, path: $path, format: $format)
+            : throw UnencodableDataException::cannotHold(format: $format, path: $path, what: 'an empty array (a query string cannot hold one)');
     }
 }

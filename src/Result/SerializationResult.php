@@ -4,43 +4,43 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Result;
 
+// ── Result: SerializationResult ──────────────────────────────────────
+// The data and the payload of one call, with the format between them.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * Immutable result of a serialization pass.
+ * Pairs the data and the payload of a serialization or deserialization:
+ * serialize() returns it with the data it was given and the text it
+ * wrote; the completion event of deserialize() carries it with the text
+ * it read and the data it returned.
  *
- * @package KaririCode\Serializer\Result
- * @author  Walmir Silva <walmir.silva@kariricode.org>
- * @since   3.1.0 ARFA 1.3
+ * Preconditions: built by the engine.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $result = $engine->serialize(['id' => 7], 'json');
+ *     $result->payload;       // '{"id":7}'
+ *     $result->payloadSize(); // 8 (bytes)
+ *
+ * References: ADR-002; SPEC-001 §6.
  */
 final readonly class SerializationResult
 {
     /**
-     * @param array<string, mixed> $originalData
+     * @param array<array-key, mixed> $data
      */
     public function __construct(
-        public array $originalData,
+        public array $data,
         public string $payload,
         public string $format,
-    ) {
-    }
+    ) {}
 
-    public function getPayload(): string
+    public function payloadSize(): int
     {
-        return $this->payload;
-    }
-
-    public function getFormat(): string
-    {
-        return $this->format;
-    }
-
-    /** @return array<string, mixed> */
-    public function getOriginalData(): array
-    {
-        return $this->originalData;
-    }
-
-    public function getPayloadSize(): int
-    {
-        return \strlen($this->payload);
+        return strlen($this->payload);
     }
 }

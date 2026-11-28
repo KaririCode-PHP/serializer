@@ -4,153 +4,333 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Tests\Unit\Core;
 
+use DateTimeImmutable;
 use KaririCode\Serializer\Configuration\SerializerConfiguration;
+use KaririCode\Serializer\Core\FormatContext;
+use KaririCode\Serializer\Core\InMemoryEncoderRegistry;
+use KaririCode\Serializer\Core\PlainData;
 use KaririCode\Serializer\Core\SerializerEngine;
-use KaririCode\Serializer\Encoder\CsvEncoder;
-use KaririCode\Serializer\Encoder\JsonEncoder;
-use KaririCode\Serializer\Encoder\QueryStringEncoder;
-use KaririCode\Serializer\Encoder\XmlEncoder;
-use KaririCode\Serializer\Exception\SerializationException;
-use KaririCode\Serializer\Provider\SerializerServiceProvider;
+use KaririCode\Serializer\Event\Operation;
+use KaririCode\Serializer\Event\SerializationCompletedEvent;
+use KaririCode\Serializer\Event\SerializationStartedEvent;
+use KaririCode\Serializer\Exception\InvalidFormatException;
+use KaririCode\Serializer\Exception\UnencodableDataException;
+use KaririCode\Serializer\Result\SerializationResult;
+use KaririCode\Serializer\Tests\Support\Chain;
+use KaririCode\Serializer\Tests\Support\Level;
+use KaririCode\Serializer\Tests\Support\Money;
+use KaririCode\Serializer\Tests\Support\Plan;
+use KaririCode\Serializer\Tests\Support\Suit;
 use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use stdClass;
+
+// ── Unit: SerializerEngineTest ───────────────────────────────────────
+// Format resolution, plain data, parameters and events.
+// ─────────────────────────────────────────────────────────────────────
 
 #[CoversClass(SerializerEngine::class)]
-#[CoversClass(JsonEncoder::class)]
-#[CoversClass(XmlEncoder::class)]
-#[CoversClass(CsvEncoder::class)]
-#[CoversClass(QueryStringEncoder::class)]
+#[CoversClass(PlainData::class)]
+#[CoversClass(FormatContext::class)]
+#[CoversClass(SerializationResult::class)]
+#[CoversClass(SerializerConfiguration::class)]
+#[CoversClass(SerializationStartedEvent::class)]
+#[CoversClass(SerializationCompletedEvent::class)]
+#[CoversClass(Operation::class)]
 final class SerializerEngineTest extends TestCase
 {
-    private SerializerEngine $engine;
-
-    protected function setUp(): void
+    #[Test]
+    public function theDefaultsAreTheFourFormatsAndJson(): void
     {
-        $this->engine = new SerializerServiceProvider()->createEngine();
+        $engine = new SerializerEngine();
+
+        self::assertSame(['json', 'xml', 'csv', 'query_string'], $engine->registry->formats());
+        self::assertSame('json', $engine->configuration->defaultFormat);
+        self::assertFalse($engine->configuration->prettyPrint);
+        self::assertSame('{"a":1}', $engine->serialize(['a' => 1])->payload);
+        self::assertSame(['a' => 1, 'b' => [2, 3]], $engine->deserialize('{"a":1,"b":[2,3]}'));
     }
 
     #[Test]
-    public function testJsonRoundtrip(): void
+    public function theConfiguredFormatAndPrettinessApply(): void
     {
-        $data = ['name' => 'Walmir', 'age' => 30, 'tags' => ['php', 'arfa']];
+        $engine = new SerializerEngine(configuration: new SerializerConfiguration(defaultFormat: 'xml', prettyPrint: true));
 
-        $result = $this->engine->serialize($data, 'json');
-        $this->assertSame('json', $result->getFormat());
-        $this->assertJson($result->getPayload());
-
-        $decoded = $this->engine->deserialize($result->getPayload(), 'json');
-        $this->assertSame($data, $decoded);
+        self::assertSame("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<root>\n  <a>1</a>\n</root>\n", $engine->serialize(['a' => 1])->payload);
+        self::assertSame("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<root><a>1</a></root>\n", $engine->serialize(['a' => 1], parameters: ['pretty' => false])->payload);
+        self::assertSame(['a' => '1'], $engine->deserialize('<root><a>1</a></root>'));
+        self::assertSame("{\n    \"a\": 1\n}", $engine->serialize(['a' => 1], 'json')->payload);
     }
 
     #[Test]
-    public function testJsonPrettyPrint(): void
+    public function aGivenRegistryIsUsed(): void
     {
-        $engine = new SerializerServiceProvider()->createEngine(
-            new SerializerConfiguration(prettyPrint: true),
-        );
+        $registry = new InMemoryEncoderRegistry();
+        $engine = new SerializerEngine(registry: $registry);
+
+        self::assertSame($registry, $engine->registry);
+        $this->expectException(InvalidFormatException::class);
+        $this->expectExceptionMessage('[SER_3502] No encoder is registered for the format "json".');
+
+        $engine->serialize(['a' => 1]);
+    }
+
+    #[Test]
+    public function theResultHoldsTheDataThePayloadAndTheFormat(): void
+    {
+        $data = ['plan' => Plan::Pro, 'name' => 'Ana'];
+        $result = (new SerializerEngine())->serialize($data, 'json');
+
+        self::assertSame($data, $result->data);
+        self::assertSame('{"plan":"pro","name":"Ana"}', $result->payload);
+        self::assertSame('json', $result->format);
+        self::assertSame(27, $result->payloadSize());
+        self::assertSame(2, (new SerializationResult(data: [], payload: 'é', format: 'x'))->payloadSize());
+    }
+
+    /**
+     * @return iterable<string, array{array<array-key, mixed>, string}>
+     */
+    public static function plainData(): iterable
+    {
+        yield 'backed enums as their values' => [['plan' => Plan::Pro, 'level' => Level::High, 'list' => [Plan::Free]], '{"plan":"pro","level":2,"list":["free"]}'];
+        yield 'serializable data as its public properties' => [['price' => new Money(amount: 1250, currency: 'BRL')], '{"price":{"amount":1250,"currency":"BRL"}}'];
+        yield 'serializable data nested in serializable data' => [['chain' => self::chain(cyclic: false)], '{"chain":{"next":{"next":null,"name":"second"},"name":"first"}}'];
+        yield 'the same object twice, not in a cycle' => [['a' => $money = new Money(amount: 1, currency: 'X'), 'b' => $money], '{"a":{"amount":1,"currency":"X"},"b":{"amount":1,"currency":"X"}}'];
+        yield 'scalars and null as they are' => [['s' => 'x', 'i' => 1, 'f' => 1.5, 'b' => true, 'n' => null], '{"s":"x","i":1,"f":1.5,"b":true,"n":null}'];
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     */
+    #[Test]
+    #[DataProvider('plainData')]
+    public function dataBecomesPlainDataBeforeTheEncoderSeesIt(array $data, string $json): void
+    {
+        self::assertSame($json, (new SerializerEngine())->serialize($data, 'json')->payload);
+    }
+
+    /**
+     * @return iterable<string, array{array<array-key, mixed>, string}>
+     */
+    public static function notPlainData(): iterable
+    {
+        yield 'an object' => [['when' => new DateTimeImmutable('2026-11-28')], 'an object of class DateTimeImmutable (convert it to an array or implement SerializableData) at "when"'];
+        yield 'a plain object' => [['o' => ['p' => new stdClass()]], 'an object of class stdClass (convert it to an array or implement SerializableData) at "o.p"'];
+        yield 'a closure' => [['f' => static fn(): int => 1], 'an object of class Closure (convert it to an array or implement SerializableData) at "f"'];
+        yield 'a pure enum case' => [['suit' => Suit::Hearts], 'the case ' . Suit::class . '::Hearts, which has no value at "suit"'];
+        yield 'infinity' => [['x' => INF], 'a float that is not finite at "x"'];
+        yield 'not a number' => [['list' => [1, NAN]], 'a float that is not finite at "list.1"'];
+        yield 'a cycle' => [['chain' => self::chain(cyclic: true)], 'a reference cycle at "chain.next.next"'];
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     */
+    #[Test]
+    #[DataProvider('notPlainData')]
+    public function whatIsNotPlainDataIsRefusedWithItsPath(array $data, string $what): void
+    {
+        foreach (['json', 'xml', 'query_string'] as $format) {
+            try {
+                (new SerializerEngine())->serialize($data, $format);
+                self::fail('no exception for ' . $format);
+            } catch (UnencodableDataException $error) {
+                self::assertSame("[SER_3521] The format \"{$format}\" cannot hold {$what}.", $error->getMessage());
+            }
+        }
+    }
+
+    #[Test]
+    public function aResourceIsRefused(): void
+    {
+        $stream = fopen('php://memory', 'r');
+        self::assertIsResource($stream);
+
+        try {
+            (new SerializerEngine())->serialize(['file' => $stream], 'json');
+            self::fail('no exception');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('[SER_3521] The format "json" cannot hold a resource (stream) at "file".', $error->getMessage());
+        } finally {
+            fclose($stream);
+        }
+    }
+
+    #[Test]
+    public function nestingIsBoundedByTheDepth(): void
+    {
+        $engine = new SerializerEngine();
+        self::assertSame('{"a":{"b":[]}}', $engine->serialize(['a' => ['b' => []]], 'json', ['depth' => 3])->payload);
+        self::assertSame('{"m":{"amount":1,"currency":"X"}}', $engine->serialize(['m' => new Money(amount: 1, currency: 'X')], 'json', ['depth' => 2])->payload);
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('[SER_3521] The format "csv" cannot hold nesting deeper than the depth limit (2) at "0.a".');
+
+        $engine->serialize([['a' => ['b' => 1]]], 'csv', ['depth' => 2]);
+    }
+
+    #[Test]
+    public function theDefaultDepthIs512Levels(): void
+    {
+        $engine = new SerializerEngine();
+        self::assertSame(str_repeat('[', 512) . str_repeat(']', 512), $engine->serialize(self::nested(512), 'json')->payload);
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('cannot hold nesting deeper than the depth limit (512)');
+
+        $engine->serialize(self::nested(513), 'json');
+    }
+
+    #[Test]
+    public function serializableDataCountsAsALevel(): void
+    {
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('cannot hold nesting deeper than the depth limit (1) at "m"');
+
+        (new SerializerEngine())->serialize(['m' => new Money(amount: 1, currency: 'X')], 'json', ['depth' => 1]);
+    }
+
+    #[Test]
+    public function theDepthIsCheckedBeforeTheData(): void
+    {
+        $this->expectException(InvalidFormatException::class);
+        $this->expectExceptionMessage('[SER_3504] The parameter "depth" of the format "xml" must be an integer from 1 to 2147483647, 0 given.');
+
+        (new SerializerEngine())->serialize([], 'xml', ['depth' => 0]);
+    }
+
+    #[Test]
+    public function theObserverHearsBothEndsOfASerialization(): void
+    {
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events): void {
+            $events[] = $event;
+        });
+        $before = microtime(true);
         $result = $engine->serialize(['a' => 1], 'json');
-        $this->assertStringContainsString("\n", $result->getPayload());
+
+        self::assertCount(2, $events);
+        [$started, $completed] = $events;
+        self::assertInstanceOf(SerializationStartedEvent::class, $started);
+        self::assertSame('json', $started->format);
+        self::assertSame(Operation::Serialize, $started->operation);
+        self::assertGreaterThanOrEqual($before, $started->timestamp);
+        self::assertLessThanOrEqual(microtime(true), $started->timestamp);
+        self::assertInstanceOf(SerializationCompletedEvent::class, $completed);
+        self::assertSame($result, $completed->result);
+        self::assertSame(Operation::Serialize, $completed->operation);
+        self::assertGreaterThanOrEqual(0.0, $completed->durationMs);
+        self::assertLessThan(1000.0, $completed->durationMs);
     }
 
     #[Test]
-    public function testXmlRoundtrip(): void
+    public function theObserverHearsBothEndsOfADeserialization(): void
     {
-        $data = ['name' => 'Walmir', 'city' => 'Juazeiro'];
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events): void {
+            $events[] = $event;
+        });
+        $data = $engine->deserialize("a\r\n1\r\n", 'csv');
 
-        $result = $this->engine->serialize($data, 'xml');
-        $this->assertStringContainsString('Walmir', $result->getPayload());
-
-        $decoded = $this->engine->deserialize($result->getPayload(), 'xml');
-        $this->assertSame('Walmir', $decoded['name']);
-        $this->assertSame('Juazeiro', $decoded['city']);
+        self::assertCount(2, $events);
+        [$started, $completed] = $events;
+        self::assertInstanceOf(SerializationStartedEvent::class, $started);
+        self::assertSame(['csv', Operation::Deserialize], [$started->format, $started->operation]);
+        self::assertInstanceOf(SerializationCompletedEvent::class, $completed);
+        self::assertSame(Operation::Deserialize, $completed->operation);
+        self::assertSame($data, $completed->result->data);
+        self::assertSame("a\r\n1\r\n", $completed->result->payload);
+        self::assertSame('csv', $completed->result->format);
     }
 
     #[Test]
-    public function testCsvRoundtrip(): void
+    public function aFormatThatIsNotRegisteredFailsBeforeAnyEvent(): void
     {
-        $data = [
-            ['id' => '1', 'name' => 'Alice'],
-            ['id' => '2', 'name' => 'Bob'],
-        ];
+        $events = 0;
+        $engine = new SerializerEngine(observer: static function () use (&$events): void {
+            ++$events;
+        });
 
-        $result = $this->engine->serialize($data, 'csv');
-        $this->assertStringContainsString('id,name', $result->getPayload());
+        foreach ([static fn(): mixed => $engine->serialize([], 'yaml'), static fn(): mixed => $engine->deserialize('', 'yaml')] as $call) {
+            try {
+                $call();
+                self::fail('no exception');
+            } catch (InvalidFormatException $error) {
+                self::assertSame('[SER_3502] No encoder is registered for the format "yaml".', $error->getMessage());
+            }
+        }
 
-        $decoded = $this->engine->deserialize($result->getPayload(), 'csv');
-        $this->assertCount(2, $decoded);
-        $this->assertSame('Alice', $decoded[0]['name']);
+        self::assertSame(0, $events);
     }
 
     #[Test]
-    public function testQueryStringRoundtrip(): void
+    public function dataThatIsNotPlainFailsBeforeAnyEvent(): void
     {
-        $data = ['page' => '1', 'per_page' => '20', 'sort' => 'name'];
+        $events = 0;
+        $engine = new SerializerEngine(observer: static function () use (&$events): void {
+            ++$events;
+        });
 
-        $result = $this->engine->serialize($data, 'query_string');
-        $this->assertStringContainsString('page=1', $result->getPayload());
-
-        $decoded = $this->engine->deserialize($result->getPayload(), 'query_string');
-        $this->assertSame('1', $decoded['page']);
-        $this->assertSame('20', $decoded['per_page']);
+        try {
+            $engine->serialize(['x' => INF], 'json');
+            self::fail('no exception');
+        } catch (UnencodableDataException) {
+            self::assertSame(0, $events);
+        }
     }
 
     #[Test]
-    public function testDefaultFormat(): void
+    public function aFailingEncoderEmitsNoCompletion(): void
     {
-        $engine = new SerializerServiceProvider()->createEngine(
-            new SerializerConfiguration(defaultFormat: 'xml'),
-        );
-        $result = $engine->serialize(['a' => '1']);
-        $this->assertSame('xml', $result->getFormat());
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events): void {
+            $events[] = $event::class;
+        });
+
+        try {
+            $engine->deserialize('{', 'json');
+            self::fail('no exception');
+        } catch (\Throwable) {
+            self::assertSame([SerializationStartedEvent::class], $events);
+        }
     }
 
     #[Test]
-    public function testSerializeWithNullFormatUsesDefault(): void
+    public function pathsJoinKeysWithDots(): void
     {
-        // default format = 'json'
-        $result = $this->engine->serialize(['key' => 'value']);
-        $this->assertSame('json', $result->getFormat());
-        $this->assertJson($result->getPayload());
+        self::assertSame('a', PlainData::join('', 'a'));
+        self::assertSame('0', PlainData::join('', 0));
+        self::assertSame('a.b.3', PlainData::join('a.b', 3));
+        self::assertNull(PlainData::firstInvalidUtf8(['a' => ['b' => 'é', 1 => [2.5, null]]]));
+        self::assertSame('a.1', PlainData::firstInvalidUtf8(['a' => ['ok', "\xFF"]]));
     }
 
-    #[Test]
-    public function testDeserializeWithNullFormatUsesDefault(): void
+    /**
+     * @return array<array-key, mixed> arrays nested $levels deep, the root included
+     */
+    private static function nested(int $levels): array
     {
-        $decoded = $this->engine->deserialize('{"x": 42}');
-        $this->assertSame(42, $decoded['x']);
+        $data = [];
+
+        for ($level = 1; $level < $levels; ++$level) {
+            $data = [$data];
+        }
+
+        return $data;
     }
 
-    #[Test]
-    public function testDeserializeWithExplicitParameters(): void
+    private static function chain(bool $cyclic): Chain
     {
-        // Pass separator parameter to CSV deserialize
-        $csvPayload = "name,score\nAlice,90\n";
-        $decoded = $this->engine->deserialize($csvPayload, 'csv');
-        $this->assertSame('Alice', $decoded[0]['name']);
-        $this->assertSame('90', $decoded[0]['score']);
-    }
+        $first = new Chain();
+        $first->name = 'first';
+        $second = new Chain();
+        $second->name = 'second';
+        $first->next = $second;
+        $second->next = $cyclic ? $first : null;
 
-    #[Test]
-    public function testSerializeWithCustomParameters(): void
-    {
-        // custom CSV separator
-        $data = [['a' => '1', 'b' => '2']];
-        $result = $this->engine->serialize($data, 'csv', ['separator' => ';']);
-        $this->assertStringContainsString('a;b', $result->getPayload());
-    }
-
-    #[Test]
-    public function testSerializeThrowsForUnknownFormat(): void
-    {
-        $this->expectException(SerializationException::class);
-        $this->engine->serialize(['key' => 'value'], 'yaml');
-    }
-
-    #[Test]
-    public function testDeserializeThrowsForUnknownFormat(): void
-    {
-        $this->expectException(SerializationException::class);
-        $this->engine->deserialize('some:data', 'yaml');
+        return $first;
     }
 }

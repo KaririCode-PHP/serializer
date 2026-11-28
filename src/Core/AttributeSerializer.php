@@ -4,114 +4,227 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Core;
 
-use KaririCode\PropertyInspector\AttributeAnalyzer;
-use KaririCode\PropertyInspector\Utility\PropertyInspector;
+use KaririCode\Contract\Exception\Runtime;
+use KaririCode\Contract\Inspection\PropertyChangeApplier;
+use KaririCode\Contract\Inspection\PropertyInspector;
 use KaririCode\Serializer\Attribute\Serialize;
+use KaririCode\Serializer\Exception\InvalidAttributeException;
+use KaririCode\Serializer\Exception\PayloadMismatchException;
+use KaririCode\Serializer\Exception\UnencodableDataException;
 use KaririCode\Serializer\Result\SerializationResult;
+use ReflectionProperty;
+use UnitEnum;
+
+// ── Core: AttributeSerializer ────────────────────────────────────────
+// Serializes objects by their #[Serialize] properties and reads payloads into copies.
+// ─────────────────────────────────────────────────────────────────────
 
 /**
- * Serializes objects to format strings using #[Serialize] attributes.
+ * Reads an object's #[Serialize] properties through a kariricode/contract
+ * PropertyInspector and serializes them under their wire names, nested
+ * objects that declare #[Serialize] included; hydrate() writes the values
+ * an array holds for the target's #[Serialize] properties into a copy of
+ * the target through a PropertyChangeApplier, so readonly DTOs work and
+ * the target's other values stay as they are, and deserialize() reads a
+ * payload and hydrates (kariricode/property-inspector 3 implements both
+ * ports). Only declared properties are read or written, so a payload
+ * cannot set a property nobody opted in (mass assignment); groups narrow
+ * that further per call.
  *
- * Uses kariricode/property-inspector for attribute scanning.
- * Properties WITHOUT #[Serialize] are included automatically (using property
- * name as the wire name) — only `#[Serialize(ignore: true)]` omits one.
+ * Preconditions: the object's class declares at least one #[Serialize]
+ * property, or InvalidAttributeException is thrown. A value must fit its
+ * property without coercion (PropertyType; a backed enum property takes
+ * a case's value) or PayloadMismatchException names the payload path; a
+ * nested object is filled when the target holds one; payload keys no
+ * declared property maps to are ignored.
  *
- * @package KaririCode\Serializer\Core
- * @author  Walmir Silva <walmir.silva@kariricode.org>
- * @since   3.2.0 ARFA 1.3
+ * Thread-safety: immutable; one SerializedProperties per object.
+ *
+ * Side effects: none beyond the inspector's reads, the applier's copies
+ * and the engine's observer.
+ *
+ * Example:
+ *
+ *     $serializer = new AttributeSerializer(new SerializerEngine(), new ReflectionPropertyInspector(), new ReflectionChangeApplier());
+ *     $json = $serializer->serialize($customer, 'json')->payload;
+ *     $copy = $serializer->deserialize(payload: $json, target: new CustomerInput(), format: 'json', groups: ['create']);
+ *
+ * References: kariricode/property-inspector ADR-006 and ADR-008; OWASP Mass Assignment Cheat Sheet; ADR-003.
  */
 final readonly class AttributeSerializer
 {
-    private PropertyInspector $inspector;
-
-    public function __construct(private SerializerEngine $engine)
-    {
-        $this->inspector = new PropertyInspector(
-            new AttributeAnalyzer(Serialize::class),
-        );
-    }
+    public function __construct(
+        private SerializerEngine $engine,
+        private PropertyInspector $inspector,
+        private PropertyChangeApplier $applier,
+    ) {}
 
     /**
-     * Serialize an object to a string.
-     *
-     * @param list<string> $groups Filter by group (empty = all).
+     * @param list<string>         $groups     the groups to write; empty for every property
+     * @param array<string, mixed> $parameters
      */
-    public function serialize(object $object, ?string $format = null, array $groups = []): SerializationResult
+    public function serialize(object $object, ?string $format = null, array $groups = [], array $parameters = []): SerializationResult
     {
-        $handler = new SerializeAttributeHandler($groups);
+        $format ??= $this->engine->configuration->defaultFormat;
+        $data = $this->data(object: $object, walk: [$format, $groups, []], path: '')
+            ?? throw InvalidAttributeException::undeclared($object::class);
 
-        /** @var SerializeAttributeHandler $handler */
-        $handler = $this->inspector->inspect($object, $handler);
-
-        // Include properties WITHOUT #[Serialize] using their property name
-        $this->includeUnannotatedProperties($object, $handler);
-
-        return $this->engine->serialize($handler->getProcessedPropertyValues(), $format);
+        return $this->engine->serialize(data: $data, format: $format, parameters: $parameters);
     }
 
     /**
-     * Deserialize a string payload into an object.
+     * Reads the payload with the format's default parameters and
+     * hydrates the target with it.
      *
      * @template T of object
-     * @param class-string<T> $class
-     * @return T
+     *
+     * @param T            $target the instance whose copy receives the payload's values
+     * @param list<string> $groups the groups that may be set; empty for every property
+     *
+     * @return T a copy of the target, or the target itself when the payload sets nothing
      */
-    public function deserialize(string $payload, string $class, ?string $format = null): object
+    public function deserialize(string $payload, object $target, ?string $format = null, array $groups = []): object
     {
-        $data = $this->engine->deserialize($payload, $format);
-
-        // Scan a proto-instance to build wire→property name map
-        $ref = new \ReflectionClass($class);
-        /** @var T $proto */
-        $proto = $ref->newInstanceWithoutConstructor();
-
-        $handler = new SerializeAttributeHandler();
-
-        /** @var SerializeAttributeHandler $handler */
-        $handler = $this->inspector->inspect($proto, $handler);
-        $nameMap = $handler->getNameMap();
-
-        $object = $ref->newInstanceWithoutConstructor();
-
-        $resolved = [];
-        foreach ($data as $wireName => $value) {
-            $propName = $nameMap[$wireName] ?? $wireName;
-            $resolved[$propName] = $value;
-        }
-
-        $handler->setProcessedValues($resolved);
-        $handler->applyChanges($object);
-
-        /** @var T $object */
-        return $object;
+        return $this->hydrate(data: $this->engine->deserialize($payload, $format), target: $target, groups: $groups);
     }
 
     /**
-     * Includes properties that have no #[Serialize] attribute using their property
-     * name as the wire name (unless already handled by the handler or skipped via ignore).
+     * Writes the values the data holds for the target's #[Serialize]
+     * properties into a copy of the target: the end of a pipeline that
+     * deserialized, sanitized and validated a payload.
+     *
+     * @template T of object
+     *
+     * @param array<array-key, mixed> $data   values by wire name
+     * @param T                       $target the instance whose copy receives the values
+     * @param list<string>            $groups the groups that may be set; empty for every property
+     *
+     * @return T a copy of the target, or the target itself when the data sets nothing
      */
-    private function includeUnannotatedProperties(object $object, SerializeAttributeHandler $handler): void
+    public function hydrate(array $data, object $target, array $groups = []): object
     {
-        $ref = new \ReflectionClass($object);
-        // Exclude ALL annotated properties (handled + ignored + group-filtered)
-        $evaluatedProps = $handler->getEvaluatedProperties();
+        return $this->apply(target: $target, data: $data, groups: $groups, path: '')
+            ?? throw InvalidAttributeException::undeclared($target::class);
+    }
 
-        foreach ($ref->getProperties() as $property) {
-            $propName = $property->getName();
+    /**
+     * @param list<string> $groups
+     */
+    private function inspect(object $object, array $groups): SerializedProperties
+    {
+        $properties = new SerializedProperties(class: $object::class, groups: $groups);
+        $this->inspector->inspect(object: $object, attributeClass: Serialize::class, handler: $properties);
 
-            // Skip any property that had #[Serialize] on it (already processed)
-            if (\in_array($propName, $evaluatedProps, strict: true)) {
+        return $properties;
+    }
+
+    /**
+     * @param array{string, list<string>, list<int>} $walk the format, the groups, the ids of the objects on the path
+     *
+     * @return array<string, mixed>|null null when the object declares no #[Serialize]
+     */
+    private function data(object $object, array $walk, string $path): ?array
+    {
+        $properties = $this->inspect($object, $walk[1]);
+
+        if (!$properties->declared()) {
+            return null;
+        }
+
+        $walk = [$walk[0], $walk[1], [...$walk[2], spl_object_id($object)]];
+        $data = [];
+
+        /** @var mixed $value */
+        foreach ($properties->values() as $name => $value) {
+            $data += [$name => $this->nested(value: $value, walk: $walk, path: PlainData::join($path, $name))];
+        }
+
+        return $data;
+    }
+
+    /**
+     * @param array{string, list<string>, list<int>} $walk
+     */
+    private function nested(mixed $value, array $walk, string $path): mixed
+    {
+        if (is_array($value)) {
+            $items = [];
+
+            /** @var mixed $item */
+            foreach ($value as $key => $item) {
+                $items += [$key => $this->nested(value: $item, walk: $walk, path: PlainData::join($path, $key))];
+            }
+
+            return $items;
+        }
+
+        if (!is_object($value) || $value instanceof UnitEnum) {
+            return $value;
+        }
+
+        if (in_array(needle: spl_object_id($value), haystack: $walk[2], strict: true)) {
+            throw UnencodableDataException::cannotHold(format: $walk[0], path: $path, what: 'a reference cycle');
+        }
+
+        return $this->data(object: $value, walk: $walk, path: $path) ?? $value;
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param T                       $target
+     * @param array<array-key, mixed> $data
+     * @param list<string>            $groups
+     *
+     * @return T|null null when the target declares no #[Serialize]
+     */
+    private function apply(object $target, array $data, array $groups, string $path): ?object
+    {
+        $properties = $this->inspect($target, $groups);
+
+        if (!$properties->declared()) {
+            return null;
+        }
+
+        $current = $properties->values();
+        $copy = $target;
+
+        foreach ($properties->properties() as $name => $property) {
+            if (!array_key_exists($name, $data)) {
                 continue;
             }
 
-            // Include with property name as wire name
-            try {
-                $value = $property->getValue($object);
-            } catch (\Error) {
-                $value = null;
+            $at = PlainData::join($path, $name);
+            /** @var mixed $value */
+            $value = $data[$name];
+
+            if (is_object($current[$name]) && is_array($value)) {
+                $value = $this->apply(target: $current[$name], data: $value, groups: $groups, path: $at) ?? $value;
             }
 
-            $handler->addUnannotatedProperty($propName, $value);
+            $copy = $this->write(target: $copy, property: $property, value: $value, path: $at);
+        }
+
+        return $copy;
+    }
+
+    /**
+     * @template T of object
+     *
+     * @param T $target
+     *
+     * @return T
+     */
+    private function write(object $target, string $property, mixed $value, string $path): object
+    {
+        $fit = PropertyType::fit(new ReflectionProperty($target, $property), $value);
+
+        try {
+            return $fit[0]
+                ? $this->applier->applyChanges($target, [$property => $fit[1]])
+                : throw PayloadMismatchException::doesNotFit(path: $path, property: $target::class . '::$' . $property, type: get_debug_type($value));
+        } catch (Runtime $rejected) {
+            throw PayloadMismatchException::doesNotFit(path: $path, property: $target::class . '::$' . $property, type: get_debug_type($value), previous: $rejected);
         }
     }
 }

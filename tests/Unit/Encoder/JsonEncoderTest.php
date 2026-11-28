@@ -1,0 +1,219 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Serializer\Tests\Unit\Encoder;
+
+use JsonException;
+use KaririCode\Serializer\Core\FormatContext;
+use KaririCode\Serializer\Core\PlainData;
+use KaririCode\Serializer\Core\SerializerEngine;
+use KaririCode\Serializer\Encoder\JsonEncoder;
+use KaririCode\Serializer\Exception\InvalidFormatException;
+use KaririCode\Serializer\Exception\MalformedPayloadException;
+use KaririCode\Serializer\Exception\UnencodableDataException;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+// ── Unit: JsonEncoderTest ────────────────────────────────────────────
+// JSON written and read without partial output or lost digits.
+// ─────────────────────────────────────────────────────────────────────
+
+#[CoversClass(JsonEncoder::class)]
+#[CoversClass(PlainData::class)]
+final class JsonEncoderTest extends TestCase
+{
+    /**
+     * @return iterable<string, array{array<array-key, mixed>, array<string, mixed>, string}>
+     */
+    public static function written(): iterable
+    {
+        yield 'unicode and slashes unescaped' => [['name' => 'José', 'url' => 'a/b'], [], '{"name":"José","url":"a/b"}'];
+        yield 'integral floats keep .0' => [['total' => 1.0, 'ratio' => 0.1 + 0.2], [], '{"total":1.0,"ratio":0.30000000000000004}'];
+        yield 'a list is an array' => [[1, 'two', null, true], [], '[1,"two",null,true]'];
+        yield 'empty data is an empty array' => [[], [], '[]'];
+        yield 'nested maps and lists' => [['user' => ['tags' => ['a', 'b']]], [], '{"user":{"tags":["a","b"]}}'];
+        yield 'pretty' => [['a' => [1]], ['pretty' => true], "{\n    \"a\": [\n        1\n    ]\n}"];
+        yield 'flags replace the defaults' => [['name' => 'José', 'url' => 'a/b', 'total' => 1.0], ['flags' => 0], '{"name":"Jos\u00e9","url":"a\/b","total":1}'];
+        yield 'pretty adds to the flags given' => [['a' => 'é'], ['flags' => JSON_UNESCAPED_UNICODE, 'pretty' => true], "{\n    \"a\": \"é\"\n}"];
+        yield 'depth that fits' => [['a' => ['b' => 1]], ['depth' => 2], '{"a":{"b":1}}'];
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     * @param array<string, mixed>    $parameters
+     */
+    #[Test]
+    #[DataProvider('written')]
+    public function dataIsWrittenAsJson(array $data, array $parameters, string $json): void
+    {
+        self::assertSame($json, self::engine()->serialize($data, 'json', $parameters)->payload);
+    }
+
+    /**
+     * @return iterable<string, array{string, array<string, mixed>, array<array-key, mixed>}>
+     */
+    public static function read(): iterable
+    {
+        yield 'an object' => ['{"id":7,"name":"Ana"}', [], ['id' => 7, 'name' => 'Ana']];
+        yield 'an array' => ['[1,"a",null]', [], [1, 'a', null]];
+        yield 'big integers keep their digits' => ['{"order":12345678901234567890}', [], ['order' => '12345678901234567890']];
+        yield 'flags replace the defaults' => ['{"order":12345678901234567890}', ['flags' => 0], ['order' => 1.2345678901234567E+19]];
+        yield 'an empty object' => ['{}', [], []];
+        yield 'the last of repeated keys' => ['{"a":1,"a":2}', [], ['a' => 2]];
+        yield 'depth that fits' => ['{"a":{"b":1}}', ['depth' => 2], ['a' => ['b' => 1]]];
+    }
+
+    /**
+     * @param array<string, mixed>    $parameters
+     * @param array<array-key, mixed> $data
+     */
+    #[Test]
+    #[DataProvider('read')]
+    public function jsonIsReadIntoArrays(string $json, array $parameters, array $data): void
+    {
+        self::assertSame($data, self::engine()->deserialize($json, 'json', $parameters));
+    }
+
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function malformed(): iterable
+    {
+        yield 'a syntax error' => ['{"a":', 'Syntax error'];
+        yield 'an empty payload' => ['', 'Syntax error'];
+        yield 'a number at the root' => ['42', 'the root is not an object or an array'];
+        yield 'a string at the root' => ['"x"', 'the root is not an object or an array'];
+        yield 'null at the root' => ['null', 'the root is not an object or an array'];
+        yield 'nesting past the depth' => ['[[[1]]]', 'Maximum stack depth exceeded'];
+    }
+
+    #[Test]
+    #[DataProvider('malformed')]
+    public function malformedJsonIsRefused(string $json, string $reason): void
+    {
+        $this->expectException(MalformedPayloadException::class);
+        $this->expectExceptionMessage("[SER_3522] The \"json\" payload is malformed: {$reason}.");
+
+        self::engine()->deserialize($json, 'json', ['depth' => 2]);
+    }
+
+    #[Test]
+    public function aSyntaxErrorKeepsTheJsonExceptionAsPrevious(): void
+    {
+        try {
+            self::engine()->deserialize('{', 'json');
+            self::fail('no exception');
+        } catch (MalformedPayloadException $error) {
+            self::assertInstanceOf(JsonException::class, $error->getPrevious());
+        }
+    }
+
+    /**
+     * @return iterable<string, array{array<array-key, mixed>, string}>
+     */
+    public static function notUtf8(): iterable
+    {
+        yield 'a value' => [['user' => ['name' => "Jos\xE9"]], 'user.name'];
+        yield 'a key' => [['ok' => 'yes', "k\xFF" => 1], "k\u{FFFD}"];
+        yield 'a list item' => [['tags' => ['a', "\xC3"]], 'tags.1'];
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     */
+    #[Test]
+    #[DataProvider('notUtf8')]
+    public function textThatIsNotUtf8IsRefusedWithItsPath(array $data, string $path): void
+    {
+        try {
+            self::engine()->serialize($data, 'json');
+            self::fail('no exception');
+        } catch (UnencodableDataException $error) {
+            self::assertStringContainsString('cannot hold a string or key that is not UTF-8 at ', $error->getMessage());
+            self::assertStringContainsString(json_encode($path, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR), $error->getMessage());
+            self::assertInstanceOf(JsonException::class, $error->getPrevious());
+        }
+    }
+
+    #[Test]
+    public function partialOutputIsRefused(): void
+    {
+        $this->expectException(InvalidFormatException::class);
+        $this->expectExceptionMessage('[SER_3504] The parameter "flags" of the format "json" must be flags without JSON_PARTIAL_OUTPUT_ON_ERROR, JSON_PARTIAL_OUTPUT_ON_ERROR given.');
+
+        self::engine()->serialize(['a' => 1], 'json', ['flags' => JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_UNESCAPED_UNICODE]);
+    }
+
+    /**
+     * @return iterable<string, array{mixed}>
+     */
+    public static function invalidDepths(): iterable
+    {
+        yield 'zero' => [0];
+        yield 'negative' => [-1];
+        yield 'past PHP\'s limit' => [2_147_483_648];
+        yield 'a string' => ['512'];
+    }
+
+    #[Test]
+    #[DataProvider('invalidDepths')]
+    public function theDepthIsWithinPhpsRange(mixed $depth): void
+    {
+        $this->expectException(InvalidFormatException::class);
+        $this->expectExceptionMessage('The parameter "depth" of the format "json" must be an integer');
+
+        self::engine()->deserialize('{}', 'json', ['depth' => $depth]);
+    }
+
+    #[Test]
+    public function readingAllows512LevelsByDefault(): void
+    {
+        $engine = self::engine();
+        self::assertCount(1, $engine->deserialize(str_repeat('[', 512) . str_repeat(']', 512), 'json'));
+
+        $this->expectException(MalformedPayloadException::class);
+        $this->expectExceptionMessage('Maximum stack depth exceeded');
+
+        $engine->deserialize(str_repeat('[', 513) . str_repeat(']', 513), 'json');
+    }
+
+    #[Test]
+    public function theDepthTakesItsWholeRange(): void
+    {
+        $engine = self::engine();
+
+        self::assertSame([1], $engine->deserialize('[1]', 'json', ['depth' => 1]));
+        self::assertSame([[1]], $engine->deserialize('[[1]]', 'json', ['depth' => 2_147_483_647]));
+        self::assertSame('[[1]]', $engine->serialize([[1]], 'json', ['depth' => 2_147_483_647])->payload);
+    }
+
+    #[Test]
+    public function theEncoderIsUsableOnItsOwn(): void
+    {
+        $encoder = new JsonEncoder();
+        $context = new FormatContext(format: 'json');
+
+        self::assertSame('json', $encoder->format());
+        self::assertSame('{"a":[1,2]}', $encoder->encode(['a' => [1, 2]], $context));
+        self::assertSame(['a' => [1, 2]], $encoder->decode('{"a":[1,2]}', $context));
+        self::assertSame('{"a":"é/"}', $encoder->encode(['a' => 'é/'], new FormatContext(format: 'json', parameters: ['flags' => JsonEncoder::ENCODE_FLAGS])));
+        self::assertSame(['n' => '12345678901234567890'], $encoder->decode('{"n":12345678901234567890}', new FormatContext(format: 'json', parameters: ['flags' => JsonEncoder::DECODE_FLAGS])));
+    }
+
+    #[Test]
+    public function theDepthLimitAppliesOnWritingToo(): void
+    {
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('[SER_3521] The format "json" cannot hold nesting deeper than the depth limit (1) at "a".');
+
+        self::engine()->serialize(['a' => ['b' => 1]], 'json', ['depth' => 1]);
+    }
+
+    private static function engine(): SerializerEngine
+    {
+        return new SerializerEngine();
+    }
+}

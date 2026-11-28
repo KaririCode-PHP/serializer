@@ -1,0 +1,339 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Serializer\Tests\Unit\Core;
+
+use KaririCode\Serializer\Attribute\Serialize;
+use KaririCode\Serializer\Core\AttributeSerializer;
+use KaririCode\Serializer\Core\PropertyType;
+use KaririCode\Serializer\Core\SerializedProperties;
+use KaririCode\Serializer\Core\SerializerEngine;
+use KaririCode\Serializer\Exception\InvalidAttributeException;
+use KaririCode\Serializer\Exception\PayloadMismatchException;
+use KaririCode\Serializer\Exception\UnencodableDataException;
+use KaririCode\Serializer\Tests\Support\Address;
+use KaririCode\Serializer\Tests\Support\Customer;
+use KaririCode\Serializer\Tests\Support\Duplicate;
+use KaririCode\Serializer\Tests\Support\Guarded;
+use KaririCode\Serializer\Tests\Support\Money;
+use KaririCode\Serializer\Tests\Support\Node;
+use KaririCode\Serializer\Tests\Support\Plan;
+use KaririCode\Serializer\Tests\Support\ReflectionApplier;
+use KaririCode\Serializer\Tests\Support\ReflectionInspector;
+use KaririCode\Serializer\Tests\Support\RejectedChange;
+use KaririCode\Serializer\Tests\Support\Undeclared;
+use KaririCode\Serializer\Tests\Support\Versioned;
+use PHPUnit\Framework\Attributes\CoversClass;
+use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Test;
+use PHPUnit\Framework\TestCase;
+
+// ── Unit: AttributeSerializerTest ────────────────────────────────────
+// Objects by their #[Serialize] properties, payloads into copies.
+// ─────────────────────────────────────────────────────────────────────
+
+#[CoversClass(AttributeSerializer::class)]
+#[CoversClass(SerializedProperties::class)]
+#[CoversClass(Serialize::class)]
+#[CoversClass(PropertyType::class)]
+final class AttributeSerializerTest extends TestCase
+{
+    private ReflectionInspector $inspector;
+
+    private ReflectionApplier $applier;
+
+    private AttributeSerializer $serializer;
+
+    #[\Override]
+    protected function setUp(): void
+    {
+        $this->inspector = new ReflectionInspector();
+        $this->applier = new ReflectionApplier();
+        $this->serializer = new AttributeSerializer(engine: new SerializerEngine(), inspector: $this->inspector, applier: $this->applier);
+    }
+
+    /**
+     * @return iterable<string, array{list<string>, string}>
+     */
+    public static function groupSelections(): iterable
+    {
+        yield 'every declared property' => [[], '{"name":"Ana","e-mail":"ana@example.org","plan":"pro","address":{"city":"Crato","zip_code":"63100-000","note":"gate"},"age":30,"previous":[{"city":"Recife","zip_code":"50000-000","note":""}]}'];
+        yield 'one group, with the ungrouped' => [['admin'], '{"name":"Ana","e-mail":"ana@example.org","plan":"pro","address":{"city":"Crato","zip_code":"63100-000","note":"gate"},"previous":[{"city":"Recife","zip_code":"50000-000","note":""}]}'];
+        yield 'another group' => [['create'], '{"name":"Ana","plan":"pro","address":{"city":"Crato","zip_code":"63100-000"},"age":30,"previous":[{"city":"Recife","zip_code":"50000-000"}]}'];
+        yield 'two groups' => [['contact', 'create'], '{"name":"Ana","e-mail":"ana@example.org","plan":"pro","address":{"city":"Crato","zip_code":"63100-000"},"age":30,"previous":[{"city":"Recife","zip_code":"50000-000"}]}'];
+        yield 'a group nothing is in' => [['nobody'], '{"name":"Ana","plan":"pro","address":{"city":"Crato","zip_code":"63100-000"},"previous":[{"city":"Recife","zip_code":"50000-000"}]}'];
+    }
+
+    /**
+     * @param list<string> $groups
+     */
+    #[Test]
+    #[DataProvider('groupSelections')]
+    public function declaredPropertiesAreWrittenUnderTheirWireNames(array $groups, string $json): void
+    {
+        self::assertSame($json, $this->serializer->serialize(self::customer(), 'json', $groups)->payload);
+        self::assertSame([Serialize::class], array_unique($this->inspector->inspected));
+    }
+
+    #[Test]
+    public function theFormatAndItsParametersAreTheCallers(): void
+    {
+        $xml = $this->serializer->serialize(new Address(city: 'Crato', zip: '1'), 'xml', [], ['root' => 'address'])->payload;
+        self::assertSame("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<address><city>Crato</city><zip_code>1</zip_code><note></note></address>\n", $xml);
+
+        self::assertSame('{"city":"Crato","zip_code":"1","note":""}', $this->serializer->serialize(new Address(city: 'Crato', zip: '1'))->payload);
+    }
+
+    #[Test]
+    public function aWireNameIsOneProperty(): void
+    {
+        self::assertSame('{"price":1250}', $this->serializer->serialize(new Versioned(), 'json', ['v1'])->payload);
+        self::assertSame('{"price":"R$ 12,50"}', $this->serializer->serialize(new Versioned(), 'json', ['v2'])->payload);
+
+        $this->expectException(InvalidAttributeException::class);
+        $this->expectExceptionMessage('[SER_3505] Two properties of "' . str_replace('\\', '\\\\', Versioned::class) . '" are serialized as "price".');
+
+        $this->serializer->serialize(new Versioned(), 'json');
+    }
+
+    #[Test]
+    public function duplicateWireNamesThrow(): void
+    {
+        $this->expectException(InvalidAttributeException::class);
+        $this->expectExceptionMessage('are serialized as "id".');
+
+        $this->serializer->serialize(new Duplicate(), 'json');
+    }
+
+    #[Test]
+    public function nestedObjectsInListsAreWrittenToo(): void
+    {
+        $root = new Node();
+        $child = new Node();
+        $child->label = 'child';
+        $root->children = [$child, ['deeper' => [$child]], new Money(amount: 5, currency: 'BRL'), Plan::Free];
+
+        self::assertSame(
+            '{"label":"node","next":null,"children":[{"label":"child","next":null,"children":[]},{"deeper":[{"label":"child","next":null,"children":[]}]},{"amount":5,"currency":"BRL"},"free"]}',
+            $this->serializer->serialize($root, 'json')->payload,
+        );
+    }
+
+    #[Test]
+    public function aCycleOfObjectsIsRefused(): void
+    {
+        $node = new Node();
+        $other = new Node();
+        $node->next = $other;
+        $other->children = [$node];
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('[SER_3521] The format "json" cannot hold a reference cycle at "next.children.0".');
+
+        $this->serializer->serialize($node, 'json');
+    }
+
+    #[Test]
+    public function anObjectInsideThatDeclaresNothingGoesToTheEngine(): void
+    {
+        $node = new Node();
+        $node->children = [new Undeclared()];
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('an object of class ' . Undeclared::class . ' (convert it to an array or implement SerializableData) at "children.0"');
+
+        $this->serializer->serialize($node, 'json');
+    }
+
+    #[Test]
+    public function aNestedObjectWhosePropertiesTheGroupsLeaveOutIsAnEmptyMap(): void
+    {
+        $node = new Node();
+        $node->children = [new Versioned()];
+
+        self::assertSame('{"label":"node","next":null,"children":[[]]}', $this->serializer->serialize($node, 'json', ['v3'])->payload);
+    }
+
+    #[Test]
+    public function anObjectThatDeclaresNothingIsRefused(): void
+    {
+        $this->expectException(InvalidAttributeException::class);
+        $this->expectExceptionMessage('[SER_3505] "' . str_replace('\\', '\\\\', Undeclared::class) . '" declares no #[Serialize] property, so there is nothing to serialize or set.');
+
+        $this->serializer->serialize(new Undeclared(), 'json');
+    }
+
+    #[Test]
+    public function aPayloadIsWrittenIntoACopyOfTheTarget(): void
+    {
+        $target = new Customer(name: 'Template', email: 'keep@example.org');
+        $copy = $this->serializer->deserialize(
+            payload: '{"name":"Bia","plan":"pro","address":{"city":"Juazeiro"},"age":41,"passwordHash":"hacked","unknown":1}',
+            target: $target,
+            format: 'json',
+        );
+
+        self::assertNotSame($target, $copy);
+        self::assertSame('Template', $target->name);
+        self::assertSame(['Bia', 'keep@example.org', Plan::Pro, 41], [$copy->name, $copy->email, $copy->plan, $copy->age]);
+        self::assertSame(['Juazeiro', ''], [$copy->address->city, $copy->address->zip]);
+        self::assertNotSame($target->address, $copy->address);
+        self::assertSame('never serialized', $copy->passwordHash);
+    }
+
+    #[Test]
+    public function groupsLimitWhatAPayloadMaySet(): void
+    {
+        $copy = $this->serializer->deserialize(payload: '{"name":"Bia","e-mail":"x@example.org","age":41}', target: new Customer(), format: 'json', groups: ['create']);
+
+        self::assertSame(['Bia', '', 41], [$copy->name, $copy->email, $copy->age]);
+    }
+
+    #[Test]
+    public function aPayloadThatSetsNothingReturnsTheTarget(): void
+    {
+        $target = new Customer();
+
+        self::assertSame($target, $this->serializer->deserialize('{"unknown":1}', $target, 'json'));
+        self::assertSame([], $this->applier->applied);
+    }
+
+    #[Test]
+    public function eachValueIsWrittenThroughTheApplier(): void
+    {
+        $this->serializer->hydrate(['name' => 'Bia', 'age' => 41], new Customer());
+
+        self::assertSame([['name' => 'Bia'], ['age' => 41]], $this->applier->applied);
+    }
+
+    #[Test]
+    public function arraysAreHydratedDirectly(): void
+    {
+        $copy = $this->serializer->hydrate(['city' => 'Crato', 'zip_code' => '63100-000', 'note' => 'n'], new Address(), ['admin']);
+
+        self::assertSame(['Crato', '63100-000', 'n'], [$copy->city, $copy->zip, $copy->note]);
+    }
+
+    #[Test]
+    public function textFormatsFitStringProperties(): void
+    {
+        $copy = $this->serializer->deserialize('<root><city>Crato</city><zip_code>63100-000</zip_code></root>', new Address(), 'xml');
+
+        self::assertSame(['Crato', '63100-000'], [$copy->city, $copy->zip]);
+    }
+
+    #[Test]
+    public function listsStayArrays(): void
+    {
+        $copy = $this->serializer->hydrate(['previous' => [['city' => 'Recife']]], new Customer());
+
+        self::assertSame([['city' => 'Recife']], $copy->previous);
+    }
+
+    /**
+     * @return iterable<string, array{object, array<array-key, mixed>, string, string, string}>
+     */
+    public static function mismatches(): iterable
+    {
+        yield 'a numeric string for an int' => [new Customer(), ['age' => '41'], 'age', Customer::class . '::$age', 'string'];
+        yield 'an unknown enum value' => [new Customer(), ['plan' => 'gold'], 'plan', Customer::class . '::$plan', 'string'];
+        yield 'a nested value' => [new Customer(), ['address' => ['city' => 7]], 'address.city', Address::class . '::$city', 'int'];
+        yield 'a scalar for a nested object' => [new Customer(), ['address' => 'Crato'], 'address', Customer::class . '::$address', 'string'];
+        yield 'a map where the target holds no object' => [new Node(), ['next' => ['label' => 'x']], 'next', Node::class . '::$next', 'array'];
+        yield 'null for a property that refuses it' => [new Customer(), ['name' => null], 'name', Customer::class . '::$name', 'null'];
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     */
+    #[Test]
+    #[DataProvider('mismatches')]
+    public function aValueThatDoesNotFitItsPropertyThrows(object $target, array $data, string $path, string $property, string $type): void
+    {
+        $this->expectException(PayloadMismatchException::class);
+        $this->expectExceptionMessage('[SER_3523] The value at "' . $path . '" does not fit ' . json_encode($property, JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR) . " ({$type} given).");
+
+        $this->serializer->hydrate($data, $target);
+    }
+
+    #[Test]
+    public function aValueTheApplierRejectsThrowsAMismatch(): void
+    {
+        try {
+            $this->serializer->hydrate(['quantity' => -1], new Guarded());
+            self::fail('no exception');
+        } catch (PayloadMismatchException $error) {
+            self::assertSame('[SER_3523] The value at "quantity" does not fit "' . str_replace('\\', '\\\\', Guarded::class) . '::$quantity" (int given).', $error->getMessage());
+            self::assertInstanceOf(RejectedChange::class, $error->getPrevious());
+        }
+
+        self::assertSame(5, $this->serializer->hydrate(['quantity' => 5], new Guarded())->quantity);
+    }
+
+    #[Test]
+    public function aTargetThatDeclaresNothingIsRefused(): void
+    {
+        $this->expectException(InvalidAttributeException::class);
+
+        $this->serializer->deserialize('{}', new Undeclared(), 'json');
+    }
+
+    /**
+     * @return iterable<string, array{array<array-key, mixed>}>
+     */
+    public static function invalidAttributes(): iterable
+    {
+        yield 'a group that is empty' => [['groups' => ['']]];
+        yield 'a group that is not a string' => [['groups' => [1]]];
+        yield 'groups that are not a list' => [['groups' => ['a' => 'x']]];
+        yield 'an empty name' => [['name' => '']];
+    }
+
+    /**
+     * @param array{name?: string, groups?: array<array-key, mixed>} $arguments
+     */
+    #[Test]
+    #[DataProvider('invalidAttributes')]
+    public function theAttributeChecksWhatItIsGiven(array $arguments): void
+    {
+        $this->expectException(InvalidAttributeException::class);
+
+        new Serialize(...$arguments);
+    }
+
+    #[Test]
+    public function theAttributeKeepsItsNameAndGroups(): void
+    {
+        $attribute = new Serialize(name: 'e-mail', groups: ['admin', 'contact']);
+
+        self::assertSame(['e-mail', ['admin', 'contact']], [$attribute->name, $attribute->groups]);
+        self::assertSame([null, []], [(new Serialize())->name, (new Serialize())->groups]);
+    }
+
+    #[Test]
+    public function theCollectorIgnoresOtherAttributes(): void
+    {
+        $properties = new SerializedProperties(class: 'X');
+        $properties->handleAttribute('a', new \stdClass(), 1);
+
+        self::assertFalse($properties->declared());
+        self::assertSame([[], []], [$properties->values(), $properties->properties()]);
+
+        $properties->handleAttribute('b', new Serialize(name: 'bee'), 2);
+        self::assertTrue($properties->declared());
+        self::assertSame([['bee' => 2], ['bee' => 'b']], [$properties->values(), $properties->properties()]);
+    }
+
+    private static function customer(): Customer
+    {
+        return new Customer(
+            name: 'Ana',
+            email: 'ana@example.org',
+            plan: Plan::Pro,
+            address: new Address(city: 'Crato', zip: '63100-000', note: 'gate'),
+            age: 30,
+            previous: [new Address(city: 'Recife', zip: '50000-000')],
+        );
+    }
+}

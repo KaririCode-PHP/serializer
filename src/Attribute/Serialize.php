@@ -4,24 +4,67 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Attribute;
 
+use Attribute;
+use KaririCode\Serializer\Exception\InvalidAttributeException;
+
+// ── Attribute: Serialize ─────────────────────────────────────────────
+// Opts a property into serialization, under a wire name and groups.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * Marks a property for serialization control.
+ * Marks a property AttributeSerializer writes and reads; properties
+ * without it are never serialized and never set from a payload, so a new
+ * property stays private until someone opts it in. 'name' is the key in
+ * the payload (the property name unless set); 'groups' limits the
+ * property to the calls that ask for one of them, while a property
+ * without groups belongs to every call.
  *
- * Parameters: name (wire-name override), groups (string[]), ignore (bool).
- * Properties without this attribute are included automatically using their property name.
+ * Preconditions: name, when given, is a non-empty string; groups is a
+ * list of non-empty strings. Either mistake throws
+ * InvalidAttributeException when the attribute is read.
  *
- * @package KaririCode\Serializer\Attribute
- * @author  Walmir Silva <walmir.silva@kariricode.org>
- * @since   3.1.0 ARFA 1.3
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     #[Serialize]
+ *     public string $name;
+ *
+ *     #[Serialize(name: 'e-mail', groups: ['admin'])]
+ *     public string $email;
+ *
+ * References: ADR-003; SPEC-001 §7.
  */
-#[\Attribute(\Attribute::TARGET_PROPERTY)]
+#[Attribute(Attribute::TARGET_PROPERTY)]
 final readonly class Serialize
 {
-    /** @param list<string> $groups */
+    /** @var list<string> */
+    public array $groups;
+
+    /**
+     * @param array<array-key, mixed> $groups
+     */
     public function __construct(
         public ?string $name = null,
-        public array $groups = [],
-        public bool $ignore = false,
+        array $groups = [],
     ) {
+        if ($name === '') {
+            throw InvalidAttributeException::emptyName();
+        }
+
+        $list = [];
+
+        /** @var mixed $group */
+        foreach ($groups as $key => $group) {
+            if ($key !== count($list) || !is_string($group) || $group === '') {
+                throw InvalidAttributeException::invalidGroups();
+            }
+
+            $list[] = $group;
+        }
+
+        $this->groups = $list;
     }
 }

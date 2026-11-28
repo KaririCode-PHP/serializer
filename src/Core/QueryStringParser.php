@@ -1,0 +1,105 @@
+<?php
+
+declare(strict_types=1);
+
+namespace KaririCode\Serializer\Core;
+
+use KaririCode\Serializer\Exception\MalformedPayloadException;
+
+// ── Core: QueryStringParser ──────────────────────────────────────────
+// Reads a query string into nested arrays without parse_str()'s losses.
+// ─────────────────────────────────────────────────────────────────────
+
+/**
+ * Splits a query string at '&', each pair at its first '=', decodes
+ * both sides as application/x-www-form-urlencoded ('+' is a space), and
+ * reads bracketed names as nesting the way PHP does ("a[b][]=1"). Unlike
+ * parse_str(), it keeps dots and spaces in names instead of turning them
+ * into underscores, drops no pair past max_input_vars, keeps a name with
+ * unbalanced brackets as it is, and refuses a name nested deeper than
+ * the limit instead of discarding it. A repeated name keeps the last
+ * value, as in PHP.
+ *
+ * Preconditions: the query is the part after '?', without it.
+ *
+ * Thread-safety: stateless.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     QueryStringParser::parse(query: 'user.name=Ana+Lima&tags[]=a&tags[]=b', depth: 512, format: 'query_string');
+ *     // ['user.name' => 'Ana Lima', 'tags' => ['a', 'b']]
+ *
+ * References: WHATWG URL Standard, application/x-www-form-urlencoded; ADR-008; SPEC-002 §4.
+ */
+final class QueryStringParser
+{
+    /**
+     * @return array<array-key, mixed>
+     */
+    public static function parse(string $query, int $depth, string $format): array
+    {
+        $data = [];
+
+        foreach (explode('&', $query) as $pair) {
+            if ($pair === '') {
+                continue;
+            }
+
+            $parts = explode(separator: '=', string: $pair, limit: 2);
+            [$name, $segments] = self::path(name: urldecode($parts[0]), depth: $depth, format: $format);
+            $data = array_replace($data, [$name => self::nest(current: $data[$name] ?? null, segments: $segments, value: urldecode($parts[1] ?? ''), format: $format)]);
+        }
+
+        return $data;
+    }
+
+    /**
+     * @return array{string, list<string>} the name, and one segment per bracket pair after it
+     */
+    private static function path(string $name, int $depth, string $format): array
+    {
+        if (preg_match(pattern: '/\A([^\[]+)((?:\[[^\[\]]*\])+)\z/', subject: $name, matches: $match) !== 1) {
+            return [$name, []];
+        }
+
+        preg_match_all(pattern: '/\[([^\[\]]*)\]/', subject: $match[2], matches: $segments);
+        $names = $segments[1];
+
+        // The name is the first level, each bracket pair one more.
+        return count($names) < $depth
+            ? [$match[1], $names]
+            : throw MalformedPayloadException::because(format: $format, reason: "a name nests deeper than the depth limit ({$depth})");
+    }
+
+    /**
+     * Places the value under the segments inside what the name already
+     * holds: an empty segment appends, a value in the way is replaced.
+     *
+     * @param list<string> $segments
+     *
+     * @return string|array<array-key, mixed>
+     */
+    private static function nest(mixed $current, array $segments, string $value, string $format): string|array
+    {
+        if ($segments === []) {
+            return $value;
+        }
+
+        $array = is_array($current) ? $current : [];
+        $segment = array_shift($segments);
+
+        if ($segment !== '') {
+            return array_replace($array, [$segment => self::nest(current: $array[$segment] ?? null, segments: $segments, value: $value, format: $format)]);
+        }
+
+        if (array_key_exists(PHP_INT_MAX, $array)) {
+            throw MalformedPayloadException::because(format: $format, reason: 'a name appends past the largest integer key');
+        }
+
+        $array[] = self::nest(current: null, segments: $segments, value: $value, format: $format);
+
+        return $array;
+    }
+}

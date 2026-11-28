@@ -6,16 +6,37 @@ namespace KaririCode\Serializer\Event;
 
 use KaririCode\Serializer\Result\SerializationResult;
 
+// ── Event: SerializationCompletedEvent ───────────────────────────────
+// Reports a finished call and how long it took.
+// ─────────────────────────────────────────────────────────────────────
+
 /**
- * Event emitted when a serialization operation completes successfully.
+ * Gives the observer the result of a call, its direction and its
+ * duration in milliseconds, measured with the monotonic clock. The
+ * result holds the data and the payload: log the format, the direction
+ * and payloadSize(), not the result itself, where the data may not go.
  *
- * @package KaririCode\Serializer\Event
- * @author  Walmir Silva <walmir.silva@kariricode.org>
- * @since   3.1.0 ARFA 1.3
+ * Preconditions: none.
+ *
+ * Thread-safety: immutable.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $observer = static function (object $event) use ($metrics): void {
+ *         if ($event instanceof SerializationCompletedEvent) {
+ *             $metrics->observe('serialization_ms', $event->durationMs);
+ *         }
+ *     };
+ *
+ * References: ADR-006; ARFA 1.3 P5.
  */
 final readonly class SerializationCompletedEvent
 {
-    public function __construct(public SerializationResult $result, public float $durationMs, public float $timestamp = 0)
-    {
-    }
+    public function __construct(
+        public SerializationResult $result,
+        public Operation $operation,
+        public float $durationMs,
+    ) {}
 }

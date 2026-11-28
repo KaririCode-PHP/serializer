@@ -4,64 +4,99 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Encoder;
 
+use JsonException;
 use KaririCode\Serializer\Contract\Encoder;
 use KaririCode\Serializer\Contract\SerializationContext;
-use KaririCode\Serializer\Exception\SerializationException;
+use KaririCode\Serializer\Core\PlainData;
+use KaririCode\Serializer\Exception\InvalidFormatException;
+use KaririCode\Serializer\Exception\MalformedPayloadException;
+use KaririCode\Serializer\Exception\UnencodableDataException;
+
+// ── Encoder: JsonEncoder ─────────────────────────────────────────────
+// JSON per RFC 8259, without partial output or lost digits.
+// ─────────────────────────────────────────────────────────────────────
 
 /**
- * Encodes/decodes data as RFC 8259-compliant JSON.
+ * Writes plain data as JSON and reads JSON objects and arrays back into
+ * arrays. Writing keeps Unicode and slashes unescaped and 1.0 as 1.0 by
+ * default; 'pretty' indents. Reading turns integers beyond PHP's range
+ * into strings instead of floats, so no digit is lost, and refuses a
+ * root that is not an object or an array. A string or key that is not
+ * UTF-8 is refused with its path.
  *
- * Uses JSON_THROW_ON_ERROR for deterministic error handling.
- * Supports `pretty` context parameter for human-readable output.
+ * Preconditions: 'flags' (int) replaces the default flags of the
+ * direction (JSON_THROW_ON_ERROR is always added; on writing,
+ * JSON_PARTIAL_OUTPUT_ON_ERROR is refused); 'depth' is 1 to 2147483647,
+ * 512 unless set.
  *
- * @package KaririCode\Serializer\Encoder
- * @author  Walmir Silva <walmir.silva@kariricode.org>
- * @since   3.1.0 ARFA 1.3
+ * Thread-safety: stateless.
+ *
+ * Side effects: none.
+ *
+ * Example:
+ *
+ *     $engine->serialize(['name' => 'José', 'total' => 1.0], 'json')->payload; // {"name":"José","total":1.0}
+ *     $engine->deserialize('{"order":12345678901234567890}', 'json');          // ['order' => '12345678901234567890']
+ *
+ * References: RFC 8259; ADR-002; SPEC-002 §1.
  */
 final readonly class JsonEncoder implements Encoder
 {
-    /** @param array<mixed> $data */
+    public const int ENCODE_FLAGS = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRESERVE_ZERO_FRACTION;
+
+    public const int DECODE_FLAGS = JSON_BIGINT_AS_STRING;
+
+    #[\Override]
+    public function format(): string
+    {
+        return 'json';
+    }
+
     #[\Override]
     public function encode(array $data, SerializationContext $context): string
     {
-        $flags = JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR;
-        if ($context->getParameter('pretty', false)) {
+        $flags = $context->intParameter('flags', self::ENCODE_FLAGS);
+
+        if (($flags & JSON_PARTIAL_OUTPUT_ON_ERROR) !== 0) {
+            throw InvalidFormatException::invalidParameter(format: $context->format, parameter: 'flags', expected: 'flags without JSON_PARTIAL_OUTPUT_ON_ERROR', given: 'JSON_PARTIAL_OUTPUT_ON_ERROR');
+        }
+
+        if ($context->boolParameter('pretty', false)) {
             $flags |= JSON_PRETTY_PRINT;
         }
 
         try {
-            return json_encode($data, $flags);
-        } catch (\JsonException $e) {
-            throw SerializationException::encodingFailed('json', $e->getMessage());
+            return (string) json_encode(value: $data, flags: $flags | JSON_THROW_ON_ERROR, depth: self::depth($context));
+        } catch (JsonException $error) {
+            // The engine leaves only plain data within the depth limit, so
+            // what json_encode() can still refuse is a string or key that is not UTF-8.
+            throw UnencodableDataException::cannotHold(format: $context->format, path: PlainData::firstInvalidUtf8($data) ?? '', what: 'a string or key that is not UTF-8', previous: $error);
         }
     }
 
-    /** @return array<mixed> */
     #[\Override]
     public function decode(string $payload, SerializationContext $context): array
     {
+        $flags = $context->intParameter('flags', self::DECODE_FLAGS);
+
         try {
-            $result = json_decode($payload, true, 512, JSON_THROW_ON_ERROR);
-            if (! \is_array($result)) {
-                throw new \JsonException('Root must be object or array.');
-            }
-
-            /** @var array<string, mixed> $result */
-            return $result;
-        } catch (\JsonException $e) {
-            throw SerializationException::decodingFailed('json', $e->getMessage());
+            /** @var mixed $data */
+            // json_decode() counts the values inside the deepest array as a
+            // level of their own; 'depth' counts arrays, as json_encode() does.
+            $data = json_decode(json: $payload, associative: true, depth: min(self::depth($context) + 1, 2_147_483_647), flags: $flags | JSON_THROW_ON_ERROR);
+        } catch (JsonException $error) {
+            throw MalformedPayloadException::because(format: $context->format, reason: $error->getMessage(), previous: $error);
         }
+
+        return is_array($data) ? $data : throw MalformedPayloadException::because(format: $context->format, reason: 'the root is not an object or an array');
     }
 
-    #[\Override]
-    public function supports(string $format): bool
+    /**
+     * @return int<1, 2147483647>
+     */
+    private static function depth(SerializationContext $context): int
     {
-        return $format === 'json';
-    }
-
-    #[\Override]
-    public function getFormat(): string
-    {
-        return 'json';
+        /** @var int<1, 2147483647> */
+        return $context->intParameter(name: 'depth', default: 512, minimum: 1, maximum: 2_147_483_647);
     }
 }

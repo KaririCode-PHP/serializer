@@ -6,36 +6,71 @@ namespace KaririCode\Serializer\Core;
 
 use KaririCode\Serializer\Contract\Encoder;
 use KaririCode\Serializer\Contract\EncoderRegistry;
-use KaririCode\Serializer\Exception\SerializationException;
+use KaririCode\Serializer\Encoder\CsvEncoder;
+use KaririCode\Serializer\Encoder\JsonEncoder;
+use KaririCode\Serializer\Encoder\QueryStringEncoder;
+use KaririCode\Serializer\Encoder\XmlEncoder;
+use KaririCode\Serializer\Exception\InvalidFormatException;
+
+// ── Core: InMemoryEncoderRegistry ────────────────────────────────────
+// The EncoderRegistry the engine uses unless given another.
+// ─────────────────────────────────────────────────────────────────────
 
 /**
- * In-memory encoder registry backed by a plain PHP array.
+ * Keeps encoders by format name in memory. withDefaults() registers the
+ * four built-in formats (json, xml, csv, query_string); applications add
+ * their own under names of their choice.
  *
- * Throws SerializationException on duplicate registration or unknown format lookup.
+ * Preconditions: an encoder names its format with a non-empty string,
+ * registered once.
  *
- * @package KaririCode\Serializer\Core
- * @author  Walmir Silva <walmir.silva@kariricode.org>
- * @since   3.1.0 ARFA 1.3
+ * Thread-safety: register before sharing; resolution only reads.
+ *
+ * Side effects: register() adds to the registry.
+ *
+ * Example:
+ *
+ *     $registry = InMemoryEncoderRegistry::withDefaults();
+ *     $registry->register(new NdjsonEncoder());
+ *
+ * References: ADR-001; SPEC-002.
  */
 final class InMemoryEncoderRegistry implements EncoderRegistry
 {
     /** @var array<string, Encoder> */
     private array $encoders = [];
 
+    public static function withDefaults(): self
+    {
+        $registry = new self();
+        $registry->register(new JsonEncoder());
+        $registry->register(new XmlEncoder());
+        $registry->register(new CsvEncoder());
+        $registry->register(new QueryStringEncoder());
+
+        return $registry;
+    }
+
     #[\Override]
     public function register(Encoder $encoder): void
     {
-        $format = $encoder->getFormat();
-        if (isset($this->encoders[$format])) {
-            throw SerializationException::duplicateEncoder($format);
+        $format = $encoder->format();
+
+        if ($format === '') {
+            throw InvalidFormatException::emptyFormat();
         }
+
+        if (isset($this->encoders[$format])) {
+            throw InvalidFormatException::duplicateFormat($format);
+        }
+
         $this->encoders[$format] = $encoder;
     }
 
     #[\Override]
     public function resolve(string $format): Encoder
     {
-        return $this->encoders[$format] ?? throw SerializationException::unsupportedFormat($format);
+        return $this->encoders[$format] ?? throw InvalidFormatException::unknownFormat($format);
     }
 
     #[\Override]
@@ -47,6 +82,6 @@ final class InMemoryEncoderRegistry implements EncoderRegistry
     #[\Override]
     public function formats(): array
     {
-        return array_keys($this->encoders);
+        return array_map(strval(...), array_keys($this->encoders));
     }
 }

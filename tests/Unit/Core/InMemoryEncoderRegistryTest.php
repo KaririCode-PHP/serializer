@@ -4,49 +4,111 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Tests\Unit\Core;
 
+use KaririCode\Serializer\Contract\Encoder;
+use KaririCode\Serializer\Contract\SerializationContext;
 use KaririCode\Serializer\Core\InMemoryEncoderRegistry;
+use KaririCode\Serializer\Core\SerializerEngine;
+use KaririCode\Serializer\Encoder\CsvEncoder;
 use KaririCode\Serializer\Encoder\JsonEncoder;
-use KaririCode\Serializer\Exception\SerializationException;
+use KaririCode\Serializer\Encoder\QueryStringEncoder;
+use KaririCode\Serializer\Encoder\XmlEncoder;
+use KaririCode\Serializer\Exception\InvalidFormatException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+
+// ── Unit: InMemoryEncoderRegistryTest ────────────────────────────────
+// One encoder per format name; mistakes in registration throw.
+// ─────────────────────────────────────────────────────────────────────
 
 #[CoversClass(InMemoryEncoderRegistry::class)]
 final class InMemoryEncoderRegistryTest extends TestCase
 {
     #[Test]
-    public function testRegisterAndResolve(): void
+    public function theDefaultsAreTheFourBuiltInFormats(): void
     {
-        $registry = new InMemoryEncoderRegistry();
-        $encoder = new JsonEncoder();
-        $registry->register($encoder);
-        $this->assertTrue($registry->has('json'));
-        $this->assertSame($encoder, $registry->resolve('json'));
+        $registry = InMemoryEncoderRegistry::withDefaults();
+
+        self::assertSame(['json', 'xml', 'csv', 'query_string'], $registry->formats());
+        self::assertInstanceOf(JsonEncoder::class, $registry->resolve('json'));
+        self::assertInstanceOf(XmlEncoder::class, $registry->resolve('xml'));
+        self::assertInstanceOf(CsvEncoder::class, $registry->resolve('csv'));
+        self::assertInstanceOf(QueryStringEncoder::class, $registry->resolve('query_string'));
+        self::assertTrue($registry->has('csv'));
+        self::assertFalse($registry->has('yaml'));
+        self::assertSame([], (new InMemoryEncoderRegistry())->formats());
     }
 
     #[Test]
-    public function testDuplicateThrows(): void
+    public function anApplicationEncoderIsUsedByItsName(): void
+    {
+        $registry = InMemoryEncoderRegistry::withDefaults();
+        $registry->register(self::encoder('lines'));
+        $engine = new SerializerEngine(registry: $registry);
+
+        self::assertSame("a\nb", $engine->serialize(['a', 'b'], 'lines')->payload);
+        self::assertSame(['a', 'b'], $engine->deserialize("a\nb", 'lines'));
+        self::assertSame(['json', 'xml', 'csv', 'query_string', 'lines'], $registry->formats());
+    }
+
+    #[Test]
+    public function aNumericFormatNameStaysAString(): void
     {
         $registry = new InMemoryEncoderRegistry();
-        $registry->register(new JsonEncoder());
-        $this->expectException(SerializationException::class);
+        $registry->register(self::encoder('1'));
+
+        self::assertSame(['1'], $registry->formats());
+        self::assertTrue($registry->has('1'));
+    }
+
+    #[Test]
+    public function aFormatIsRegisteredOnce(): void
+    {
+        $registry = InMemoryEncoderRegistry::withDefaults();
+
+        $this->expectException(InvalidFormatException::class);
+        $this->expectExceptionMessage('[SER_3501] An encoder is already registered for the format "json".');
+
         $registry->register(new JsonEncoder());
     }
 
     #[Test]
-    public function testUnknownThrows(): void
+    public function aFormatHasAName(): void
     {
-        $this->expectException(SerializationException::class);
-        new InMemoryEncoderRegistry()->resolve('msgpack');
+        $this->expectException(InvalidFormatException::class);
+        $this->expectExceptionMessage('[SER_3503] An encoder must name its format with a non-empty string.');
+
+        (new InMemoryEncoderRegistry())->register(self::encoder(''));
     }
 
     #[Test]
-    public function testFormatsReturnsRegisteredFormats(): void
+    public function anUnknownFormatThrows(): void
     {
-        $registry = new InMemoryEncoderRegistry();
-        $registry->register(new JsonEncoder());
-        $formats = $registry->formats();
-        $this->assertContains('json', $formats);
-        $this->assertCount(1, $formats);
+        $this->expectException(InvalidFormatException::class);
+        $this->expectExceptionMessage('[SER_3502] No encoder is registered for the format "yaml".');
+
+        InMemoryEncoderRegistry::withDefaults()->resolve('yaml');
+    }
+
+    private static function encoder(string $format): Encoder
+    {
+        return new readonly class ($format) implements Encoder {
+            public function __construct(private string $name) {}
+
+            public function format(): string
+            {
+                return $this->name;
+            }
+
+            public function encode(array $data, SerializationContext $context): string
+            {
+                return implode("\n", array_map(static fn(mixed $item): string => is_scalar($item) ? (string) $item : '', $data));
+            }
+
+            public function decode(string $payload, SerializationContext $context): array
+            {
+                return explode("\n", $payload);
+            }
+        };
     }
 }
