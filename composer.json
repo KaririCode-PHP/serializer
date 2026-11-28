@@ -1,31 +1,43 @@
 {
     "name": "kariricode/serializer",
-    "description": "Multi-format serialization engine for PHP 8.4+ \u2014 JSON, XML, CSV, QueryString, #[Serialize] attributes, powered by kariricode/property-inspector. ARFA 1.3.",
+    "description": "Multi-format serialization for PHP 8.4: JSON, XML without DTDs, CSV per RFC 4180 and query strings without PHP's key mangling, all writing plain data and refusing what a format cannot hold instead of dropping it; opt-in #[Serialize] attributes read through the kariricode/contract Inspection ports, deserialization into copies of readonly DTOs, and processors for kariricode/processor-pipeline.",
     "type": "library",
     "license": "MIT",
     "keywords": [
+        "kariricode",
         "serializer",
         "serialization",
         "json",
         "xml",
         "csv",
-        "php84",
-        "kariricode",
-        "arfa",
-        "property-inspector"
+        "query-string",
+        "dto",
+        "attributes"
     ],
+    "homepage": "https://github.com/KaririCode-PHP/serializer",
     "authors": [
         {
             "name": "Walmir Silva",
             "email": "walmir.silva@kariricode.org",
-            "homepage": "https://github.com/walmir-silva",
-            "role": "Lead Developer"
+            "homepage": "https://kariricode.org",
+            "role": "Lead Architect"
         }
     ],
-    "homepage": "https://kariricode.org",
+    "support": {
+        "issues": "https://github.com/KaririCode-PHP/serializer/issues",
+        "source": "https://github.com/KaririCode-PHP/serializer",
+        "security": "https://github.com/KaririCode-PHP/serializer/security/policy"
+    },
     "require": {
         "php": "^8.4",
-        "kariricode/property-inspector": "^2.0"
+        "ext-dom": "*",
+        "ext-libxml": "*",
+        "ext-mbstring": "*",
+        "kariricode/contract": "^2.12",
+        "kariricode/exception": "^2.0.2"
+    },
+    "suggest": {
+        "kariricode/property-inspector": "Implements the kariricode/contract PropertyInspector and PropertyChangeApplier that AttributeSerializer reads #[Serialize] attributes and writes deserialized copies with (^3.0)"
     },
     "autoload": {
         "psr-4": {
@@ -37,30 +49,57 @@
             "KaririCode\\Serializer\\Tests\\": "tests/"
         }
     },
+    "scripts": {
+        "test": "kcode test",
+        "test-unit": "kcode test --testsuite=unit,integration",
+        "test-conformance": "kcode test --testsuite=conformance",
+        "phpstan": "kcode run phpstan analyse --no-progress --memory-limit=1G",
+        "psalm": "kcode run psalm --no-cache --show-info=false",
+        "complexity": "@php tools/complexity.php",
+        "mutation": [
+            "Composer\\Config::disableProcessTimeout",
+            "kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0"
+        ],
+        "security": [
+            "@composer validate --strict",
+            "@composer audit --locked",
+            "@composer audit --locked --working-dir=.kcode",
+            "@php tools/secret-scan.php",
+            "@php tools/secret-scan.php --self-test"
+        ],
+        "sbom": "@php tools/sbom.php sbom.cdx.json",
+        "cs-check": "kcode cs:fix --check",
+        "cs-fix": "kcode cs:fix",
+        "check": [
+            "@cs-check",
+            "@phpstan",
+            "@psalm",
+            "@complexity",
+            "@test",
+            "@mutation"
+        ]
+    },
     "config": {
         "sort-packages": true,
         "optimize-autoloader": true
     },
-    "support": {
-        "issues": "https://github.com/KaririCode-Framework/kariricode-serializer/issues",
-        "source": "https://github.com/KaririCode-Framework/kariricode-serializer",
-        "docs": "https://github.com/KaririCode-PHP/serializer/blob/main/README.md",
-        "security": "https://github.com/KaririCode-Framework/kariricode-serializer/security/advisories/new",
-        "forum": "https://github.com/orgs/KaririCode-Framework/discussions"
-    },
     "minimum-stability": "stable",
     "prefer-stable": true,
-    "funding": [
-        {
-            "type": "github",
-            "url": "https://github.com/sponsors/walmir-silva"
-        }
-    ],
     "extra": {
-        "arfa": {
-            "level": 1,
-            "conformance": "Structural (P1, P4, P5)",
-            "version": "1.3"
+        "kariricode": {
+            "arfa": {
+                "version": "1.3",
+                "level": 1
+            },
+            "asvs": {
+                "version": "5.0",
+                "level": 2
+            },
+            "spec": "4.3.3",
+            "error-code-range": "SER 3500–3599"
+        },
+        "branch-alias": {
+            "dev-main": "2.x-dev"
         }
     }
 }
