@@ -8,7 +8,7 @@ when `composer check` passes.
 
 - PHP 8.4+ with the dom, libxml and mbstring extensions, and Composer 2
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.2.2, checked against its published SHA-256; pcov or Xdebug for mutation
+  1.3.1, checked against its published SHA-256; pcov or Xdebug for mutation
   testing
 
 ```bash
@@ -29,10 +29,10 @@ composer security    # validate, audit of both locks, secret scan
 | PHPStan, level max, strict and PHPUnit rules, cognitive complexity ≤ 15, `src` and `tests` | `composer phpstan` | `[OK] No errors` |
 | Psalm, error level 1 | `composer psalm` | `No errors found!` |
 | PER Coding Style | `composer cs-check` (`composer cs-fix` to apply) | 0 files to fix |
-| Complexity (§13) | `composer complexity` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; `tools/complexity-baseline.json` may only shrink |
+| Complexity (§13) | `composer complexity` (`kcode complexity`) | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; `tools/complexity-baseline.json` may only shrink |
 | Mutation testing | `composer mutation` | MSI ≥ 80 and covered MSI ≥ 80 |
-| Security | `composer security` | valid manifest and lock, no advisories in either lock, no secrets |
-| SBOM | `composer sbom` | CycloneDX 1.5 written to `sbom.cdx.json` |
+| Security | `composer security` (`kcode secret:scan`) | valid manifest and lock, no advisories in either lock, no secrets |
+| SBOM | `composer sbom` (`kcode sbom`) | CycloneDX 1.5 written to `sbom.cdx.json` |
 
 A surviving mutant is either killed with a test or documented as equivalent
 in the QD-V433 record.

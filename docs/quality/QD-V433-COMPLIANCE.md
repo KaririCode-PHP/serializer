@@ -19,7 +19,8 @@ level 1, with no mutation testing.
 
 ## 1. Gates (Spec V4.3.3 §29.1)
 
-Measured locally on 2026-11-28 (§2). CI reported the same tests (395,
+Measured locally on 2026-11-28 (§2), and again on 2026-12-02 with
+KaririCode Devkit 1.3.1 and Infection 0.35.10 (ADR-007, amended). CI reported the same tests (395,
 3,211 assertions) and the same mutants (897: 887 detected — 870 killed
 and 17 timed out there, 870 killed, 14 timed out and 3 errored here —
 and the same 10 escaped).
@@ -30,9 +31,9 @@ and the same 10 escaped).
 | Conformance | `composer test-conformance` | all pass | 30 tests: `ArfaConformanceTest` 27 (25 rules and 2 documentation checks, §3), `CodeBlockRegistryTest` 3 | pass |
 | PHPStan | `composer phpstan` | level max on `src` and `tests`, strict and PHPUnit rules, cognitive complexity ≤ 15 | 0 errors | pass |
 | Psalm | `composer psalm` | level 1 on `src`, no baseline | 0 errors; `#[\Override]` required; `NoInterfaceProperties` suppressed in `psalm.xml` (tool limitation, ADR-007) | pass |
-| Coding standard | `composer cs-check` | PER-CS (E-045, E-046) | 0 of 72 files to fix | pass |
+| Coding standard | `composer cs-check` | PER-CS (E-045, E-046) | 0 of 69 files to fix | pass |
 | Complexity | `composer complexity`, `composer phpstan` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4 per method of `src`; cognitive ≤ 15 (§13) | 131 methods; no accepted breach (empty baseline) | pass |
-| Mutation | `composer mutation` | MSI ≥ 80 and covered-code MSI ≥ 80 (§19.4) | 897 mutants: 870 killed, 14 timed out, 3 errored, 10 escaped; MSI 98.89 %, covered-code MSI 98.89 %; mutation code coverage 100 % (§7) | pass |
+| Mutation | `composer mutation` | MSI ≥ 80 and covered-code MSI ≥ 80 (§19.4) | 897 mutants: 868 killed, 2 timed out, 17 errored, 10 escaped; MSI 98.89 %, covered-code MSI 98.89 %; mutation code coverage 100 % (§7) | pass |
 | Security | `composer security` | valid manifest and lock, no advisory, no secret | manifest and lock valid; no advisories in the runtime lock or in `.kcode/composer.lock`; secret scan 0 findings (self-test ok) | pass |
 
 Line coverage of `src` by the unit and integration suites is 100 % (499
@@ -55,7 +56,7 @@ on the tarball before it was written down.
 | Item | Value |
 |---|---|
 | Runtime | PHP 8.4.28 CLI, PCOV, libxml 2.9.14 |
-| Toolchain | KaririCode Devkit 1.2.2 with the root configs (ADR-007): PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2 and phpstan-phpunit 2.1.4, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.5, tomasvotruba/cognitive-complexity 1.2.0 |
+| Toolchain | KaririCode Devkit 1.3.1 with the root configs (ADR-007): PHPUnit 11.5.56, PHPStan 2.3.7 with phpstan-strict-rules 2.1.2 and phpstan-phpunit 2.1.4, Psalm 6.19.1, PHP-CS-Fixer 3.95.27, Infection 0.35.10, tomasvotruba/cognitive-complexity 1.2.0; `kcode complexity`, `kcode secret:scan` and `kcode sbom` from the devkit, no copies in `tools/` |
 | Lock | `composer.lock` resolved from Packagist with a clean Composer home; no path repository |
 | `extra.kariricode` (gate G4, errata E-044) | `arfa` 1.3 level 1, `asvs` 5.0 level 2, `spec` 4.3.3, `error-code-range` SER 3500–3599 |
 | Error codes | `SerializerCode`, 10 codes in 3501–3560, prefix SER; the block is claimed on kariricode/exception's main, not yet in a release (§8) |
@@ -126,7 +127,7 @@ identifiers and paths, and never contain values or payload text.
 | CSV per RFC 4180 and formula escaping (V1.2.10) | `CsvEncoderTest`, `ApiRoundTripTest::anExportIsWrittenForSpreadsheetsAndReadBack` |
 | Messages without values (V16.2.5) | `ExceptionsTest` |
 | No shared state; libxml restored (V15.4) | `XmlEncoderTest` (the libxml tests), the conformance rule on static state |
-| No secrets committed | `tools/secret-scan.php` and its self-test |
+| No secrets committed | `kcode secret:scan` and its self-test |
 
 SECURITY.md keeps the threat model, the residual risks and the
 supply-chain controls.
@@ -151,7 +152,7 @@ supply-chain controls.
 
 ## 7. Mutation Testing
 
-Infection 0.35.5 with `infection.json5`: every default mutator on `src`,
+Infection 0.35.10 with `infection.json5`: every default mutator on `src`,
 the unit and integration suites, only the test cases that cover each
 mutant, a 5 s time-out. Timed-out and errored mutants count as detected.
 
@@ -160,8 +161,9 @@ mutant, a 5 s time-out. Timed-out and errored mutants count as detected.
 | 1 | first measurement, after the rework | 898 | 30 | 96.66 % | 96.66 % |
 | 2 | tests at the default `depth` of 512 and at both ends of its range for JSON and query strings, a multi-key deserialization in the engine suite, a malformed document type, errors already in libxml's buffer, a nested array in a map record without a header; the CSV message for a missing key names it by path; `ScalarText` without the null arm, which the cast covers; the query parser's segment list named; `XmlTree` tells lists by value, not by `isset()`; libxml's buffer cleared before parsing too | 897 | 10 | 98.89 % | 98.89 % |
 | 3 | NUL among the characters `escape_formulas` escapes (ASVS 5.0 V1.2.10); documentation | 897 | 10 | 98.89 % | 98.89 % |
+| 4 | toolchain: KaririCode Devkit 1.3.1, Infection 0.35.10 (more mutants end as errors, fewer as time-outs; the same 10 escape); no change to `src` | 897 | 10 | 98.89 % | 98.89 % |
 
-Run 3 is this record's. The escaped mutants are equivalent:
+Run 4 is this record's. The escaped mutants are equivalent:
 
 | File | Escaped | Why equivalent |
 |---|---|---|
