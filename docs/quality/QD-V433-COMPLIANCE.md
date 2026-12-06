@@ -1,18 +1,19 @@
 # QD-V433-COMPLIANCE: kariricode/serializer 2.0.0
 
-- **Status: PENDING** (gates measured again locally after the 2026-12-06 correction; CI pending)
+- **Status: PASS** (automated gates)
 - **Date:** 2026-12-06 (first recorded 2026-11-28)
 - **Component:** kariricode/serializer 2.0.0; kariricode/contract ^2.12 (2.12.1 locked), kariricode/exception ^2.0.2 (2.0.2 locked); ext-dom, ext-libxml, ext-mbstring; kariricode/property-inspector ^3.0 suggested
 - **Standards:** KaririCode Spec V4.3.3 §29 (gates) and §32 (supply chain); ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
-Every automated gate of §29.1 passes locally (§1) after the correction
-below; CI has not run on it yet. Run
-[46986219880](https://github.com/KaririCode-PHP/serializer/actions/runs/46986219880)
-had passed the gates on PHP 8.4.28 and the suites on PHP 8.5.13 with the
+Every automated gate of §29.1 passes, locally (§1) and in CI: run
+[47659404937](https://github.com/KaririCode-PHP/serializer/actions/runs/47659404937)
+passed the gates on PHP 8.4.28 and the suites on PHP 8.5.13 with the
 lowest dependencies (kariricode/contract 2.12.0, kariricode/exception
-2.0.2) at `607ba4a`, with KaririCode Devkit 1.3.1 (run 46165592977 had
-confirmed them with 1.2.2). The status turns FAIL if a gate fails. PASS covers
+2.0.2), at `a754ff0`, after the correction below; run
+[46986219880](https://github.com/KaririCode-PHP/serializer/actions/runs/46986219880)
+had passed them at `607ba4a`, with KaririCode Devkit 1.3.1 (run
+46165592977 had confirmed them with 1.2.2). The status turns FAIL if a gate fails. PASS covers
 the automated gates (G1, G4, G5, G6); G3 needs a second reviewer (§8).
 No score is assigned (E-006). This is the first quality record of the
 2.x line: measured with this release's configurations, the September
@@ -34,7 +35,9 @@ measured again.
 
 Measured locally on 2026-11-28 (§2), again on 2026-12-02 with
 KaririCode Devkit 1.3.1 and Infection 0.35.10 (ADR-007, amended), and
-again on 2026-12-06 after the correction.
+again on 2026-12-06 after the correction. CI reported the same tests
+(399, 3,233 assertions) and the same mutants (908: 879 killed, 2 timed
+out, 17 errored, 10 escaped).
 
 | Gate | Command | Budget | Measured | Result |
 |---|---|---|---|---|
