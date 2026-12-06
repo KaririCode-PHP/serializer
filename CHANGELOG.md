@@ -18,7 +18,7 @@ test suite. Read the upgrade notes below before updating from either.
 **Breaking**
 
 - PHP 8.4 with the dom, libxml and mbstring extensions. Requires
-  `kariricode/contract` ^2.12 and `kariricode/exception` ^2.0.2;
+  `kariricode/contract` ^2.12 and `kariricode/exception` ^2.0.3;
   `kariricode/property-inspector` ^3.0 is a suggestion for attribute
   serialization, no longer a requirement (ADR-003).
 - `Encoder`: `format()` replaces `getFormat()` and `supports()` is gone;

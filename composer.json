@@ -34,7 +34,7 @@
         "ext-libxml": "*",
         "ext-mbstring": "*",
         "kariricode/contract": "^2.12",
-        "kariricode/exception": "^2.0.2"
+        "kariricode/exception": "^2.0.3"
     },
     "suggest": {
         "kariricode/property-inspector": "Implements the kariricode/contract PropertyInspector and PropertyChangeApplier that AttributeSerializer reads #[Serialize] attributes and writes deserialized copies with (^3.0)"

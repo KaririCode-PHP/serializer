@@ -446,7 +446,7 @@ final class ArfaConformanceTest extends TestCase
         // Spec V4.3.3 §31: PHP, the extensions it uses and the integrator
         // packages only; kariricode/property-inspector is a suggestion (ADR-003).
         self::assertSame(
-            ['php' => '^8.4', 'ext-dom' => '*', 'ext-libxml' => '*', 'ext-mbstring' => '*', 'kariricode/contract' => '^2.12', 'kariricode/exception' => '^2.0.2'],
+            ['php' => '^8.4', 'ext-dom' => '*', 'ext-libxml' => '*', 'ext-mbstring' => '*', 'kariricode/contract' => '^2.12', 'kariricode/exception' => '^2.0.3'],
             self::at($composer, 'require'),
         );
         self::assertSame(['kariricode/property-inspector'], array_keys((array) self::at($composer, 'suggest')));
