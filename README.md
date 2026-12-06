@@ -206,6 +206,11 @@ $input = $serializer->hydrate($validatedArray, new CustomerInput());
   first (kariricode/transformer).
 - A nested DTO is filled when the target holds an instance of it; lists
   of DTOs stay arrays.
+- The target's declarations are read from its class, so it may be an
+  empty instance whose typed properties are not initialized
+  (`#[Serialize] public int $count;`); the properties the payload does
+  not set stay as they were. An object you serialize has its declared
+  properties initialized: the inspector reads their values.
 
 ## 6. Results and Events
 

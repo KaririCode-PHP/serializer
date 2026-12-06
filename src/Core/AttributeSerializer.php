@@ -22,12 +22,13 @@ use UnitEnum;
 /**
  * Reads an object's #[Serialize] properties through a kariricode/contract
  * PropertyInspector and serializes them under their wire names, nested
- * objects that declare #[Serialize] included; hydrate() writes the values
- * an array holds for the target's #[Serialize] properties into a copy of
- * the target through a PropertyChangeApplier, so readonly DTOs work and
- * the target's other values stay as they are, and deserialize() reads a
- * payload and hydrates (kariricode/property-inspector 3 implements both
- * ports). Only declared properties are read or written, so a payload
+ * objects that declare #[Serialize] included; hydrate() reads the
+ * target's declarations from its class (SerializedProperties::of(), so
+ * its typed properties may be uninitialized) and writes the values an
+ * array holds for them into a copy of the target through a
+ * PropertyChangeApplier, so readonly DTOs work and the target's other
+ * values stay as they are, and deserialize() reads a payload and hydrates
+ * (kariricode/property-inspector 3 implements both ports). Only declared properties are read or written, so a payload
  * cannot set a property nobody opted in (mass assignment); groups narrow
  * that further per call.
  *
@@ -36,12 +37,14 @@ use UnitEnum;
  * property without coercion (PropertyType; a backed enum property takes
  * a case's value) or PayloadMismatchException names the payload path; a
  * nested object is filled when the target holds one; payload keys no
- * declared property maps to are ignored.
+ * declared property maps to are ignored. An object to serialize has its
+ * declared properties initialized (the inspector refuses others).
  *
  * Thread-safety: immutable; one SerializedProperties per object.
  *
- * Side effects: none beyond the inspector's reads, the applier's copies
- * and the engine's observer.
+ * Side effects: none beyond the inspector's reads, the reads of a
+ * target's initialized declared properties, the applier's copies and the
+ * engine's observer.
  *
  * Example:
  *
@@ -180,7 +183,7 @@ final readonly class AttributeSerializer
      */
     private function apply(object $target, array $data, array $groups, string $path): ?object
     {
-        $properties = $this->inspect($target, $groups);
+        $properties = SerializedProperties::of(target: $target, groups: $groups);
 
         if (!$properties->declared()) {
             return null;

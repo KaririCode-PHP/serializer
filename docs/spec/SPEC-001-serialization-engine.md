@@ -146,7 +146,7 @@ set), `groups` the calls it belongs to (every call when empty).
 | Method | Does |
 |---|---|
 | `serialize(object, format, groups, parameters): SerializationResult` | inspects the object for `#[Serialize]`, keeps the properties the groups select, walks nested objects that declare `#[Serialize]` (in arrays too) and serializes the map |
-| `hydrate(array data, object target, groups): object` | writes the values `data` holds for the target's selected properties into a copy of the target, one property at a time through the applier; the target itself when nothing applies |
+| `hydrate(array data, object target, groups): object` | reads the target's declarations from its class (`SerializedProperties::of()`: the values of initialized properties only, so its typed properties may be uninitialized) and writes the values `data` holds for the selected properties into a copy of the target, one property at a time through the applier; the target itself when nothing applies |
 | `deserialize(string payload, object target, format, groups): object` | `hydrate(engine->deserialize(payload, format), target, groups)` |
 
 | ID | Invariant |

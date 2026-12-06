@@ -6,17 +6,19 @@ namespace KaririCode\Serializer\Tests\Support;
 
 use KaririCode\Contract\Inspection\PropertyAttributeHandler;
 use KaririCode\Contract\Inspection\PropertyInspector;
-use ReflectionObject;
+use ReflectionAttribute;
+use ReflectionClass;
 
 // ── Support: ReflectionInspector ─────────────────────────────────────
 // The kariricode/contract PropertyInspector, implemented for the tests.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Walks an object's properties by reflection and hands each instance of
- * the attribute class to the handler with the property's value, as
- * kariricode/property-inspector's ReflectionPropertyInspector does; an
- * uninitialized property reads as null here.
+ * Walks the non-static properties of an object's class by reflection and
+ * hands each instance of the attribute class to the handler with the
+ * property's value, as kariricode/property-inspector's
+ * ReflectionPropertyInspector does, including its refusal of an annotated
+ * property that is not initialized.
  */
 final class ReflectionInspector implements PropertyInspector
 {
@@ -27,10 +29,20 @@ final class ReflectionInspector implements PropertyInspector
     {
         $this->inspected[] = $attributeClass;
 
-        foreach ((new ReflectionObject($object))->getProperties() as $property) {
-            $value = $property->isInitialized($object) ? $property->getValue($object) : null;
+        foreach ((new ReflectionClass($object))->getProperties() as $property) {
+            $attributes = $property->getAttributes($attributeClass, ReflectionAttribute::IS_INSTANCEOF);
 
-            foreach ($property->getAttributes($attributeClass) as $attribute) {
+            if ($property->isStatic() || $attributes === []) {
+                continue;
+            }
+
+            if (!$property->isInitialized($object)) {
+                throw new FailedInspection($object::class . '::$' . $property->getName() . ' carries a matching attribute but is not initialized.');
+            }
+
+            $value = $property->getValue($object);
+
+            foreach ($attributes as $attribute) {
                 $handler->handleAttribute($property->getName(), $attribute->newInstance(), $value);
             }
         }

@@ -45,9 +45,10 @@ test suite. Read the upgrade notes below before updating from either.
   contract `PropertyInspector` and `PropertyChangeApplier`; its
   `deserialize()` takes a target instance instead of a class name and
   returns a copy of it, writing only declared properties with values
-  that fit their types; `hydrate()` does the same from an array
-  (ADR-003). An object whose class declares no `#[Serialize]` property
-  throws.
+  that fit their types; `hydrate()` does the same from an array; the
+  target's declarations are read from its class, so its typed
+  properties may be uninitialized (ADR-003). An object whose class
+  declares no `#[Serialize]` property throws.
 - `ProcessorBridge`, which returned a `SerializationResult`, is replaced
   by `Integration\SerializationProcessor` (contract `Processor` and
   `Serializer`, the payload) and `Integration\DeserializationProcessor`

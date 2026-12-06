@@ -1,16 +1,17 @@
 # QD-V433-COMPLIANCE: kariricode/serializer 2.0.0
 
-- **Status: PASS** (automated gates)
-- **Date:** 2026-11-28
+- **Status: PENDING** (gates measured again locally after the 2026-12-06 correction; CI pending)
+- **Date:** 2026-12-06 (first recorded 2026-11-28)
 - **Component:** kariricode/serializer 2.0.0; kariricode/contract ^2.12 (2.12.1 locked), kariricode/exception ^2.0.2 (2.0.2 locked); ext-dom, ext-libxml, ext-mbstring; kariricode/property-inspector ^3.0 suggested
 - **Standards:** KaririCode Spec V4.3.3 §29 (gates) and §32 (supply chain); ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
 - **Authors:** Walmir Silva <walmir.silva@kariricode.org>
 
-Every automated gate of §29.1 passes, locally (§1) and in CI: run
+Every automated gate of §29.1 passes locally (§1) after the correction
+below; CI has not run on it yet. Run
 [46986219880](https://github.com/KaririCode-PHP/serializer/actions/runs/46986219880)
-passed the gates on PHP 8.4.28 and the suites on PHP 8.5.13 with the
+had passed the gates on PHP 8.4.28 and the suites on PHP 8.5.13 with the
 lowest dependencies (kariricode/contract 2.12.0, kariricode/exception
-2.0.2), at `607ba4a`, with KaririCode Devkit 1.3.1 (run 46165592977 had
+2.0.2) at `607ba4a`, with KaririCode Devkit 1.3.1 (run 46165592977 had
 confirmed them with 1.2.2). The status turns FAIL if a gate fails. PASS covers
 the automated gates (G1, G4, G5, G6); G3 needs a second reviewer (§8).
 No score is assigned (E-006). This is the first quality record of the
@@ -18,25 +19,36 @@ No score is assigned (E-006). This is the first quality record of the
 2026 tarball had 32 PHPStan errors at level max and 58 Psalm errors at
 level 1, with no mutation testing.
 
+Corrected on 2026-12-06, before the first tag of 2.0.0:
+`AttributeSerializer::hydrate()` and `deserialize()` passed the target
+through the inspector, which refuses an annotated property that is not
+initialized, so a target without defaults (`#[Serialize] public int
+$count;`) was refused with PI_2507 by kariricode/property-inspector
+3.0.0; the suite's inspector read such a property as null and did not
+show it. The target's declarations are now read from its class, with the
+values of its initialized properties only (ADR-003, SPEC-001), the
+suite's inspector refuses as the real one does, and the gates below were
+measured again.
+
 ## 1. Gates (Spec V4.3.3 §29.1)
 
-Measured locally on 2026-11-28 (§2), and again on 2026-12-02 with
-KaririCode Devkit 1.3.1 and Infection 0.35.10 (ADR-007, amended). CI reported the same tests (395,
-3,211 assertions) and the same mutants (897: 887 detected — 868 killed, 2 timed out and 17 errored, here and there — and the same 10 escaped).
+Measured locally on 2026-11-28 (§2), again on 2026-12-02 with
+KaririCode Devkit 1.3.1 and Infection 0.35.10 (ADR-007, amended), and
+again on 2026-12-06 after the correction.
 
 | Gate | Command | Budget | Measured | Result |
 |---|---|---|---|---|
-| Tests | `composer test` | all pass, no warning, notice, deprecation or risky test | 395 tests: unit 362, integration 3 (a request body through a pipeline into a DTO, a DTO in every format and back, a spreadsheet export), conformance 30 | pass |
+| Tests | `composer test` | all pass, no warning, notice, deprecation or risky test | 399 tests: unit 366, integration 3 (a request body through a pipeline into a DTO, a DTO in every format and back, a spreadsheet export), conformance 30 | pass |
 | Conformance | `composer test-conformance` | all pass | 30 tests: `ArfaConformanceTest` 27 (25 rules and 2 documentation checks, §3), `CodeBlockRegistryTest` 3 | pass |
 | PHPStan | `composer phpstan` | level max on `src` and `tests`, strict and PHPUnit rules, cognitive complexity ≤ 15 | 0 errors | pass |
 | Psalm | `composer psalm` | level 1 on `src`, no baseline | 0 errors; `#[\Override]` required; `NoInterfaceProperties` suppressed in `psalm.xml` (tool limitation, ADR-007) | pass |
-| Coding standard | `composer cs-check` | PER-CS (E-045, E-046) | 0 of 69 files to fix | pass |
-| Complexity | `composer complexity`, `composer phpstan` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4 per method of `src`; cognitive ≤ 15 (§13) | 131 methods; no accepted breach (empty baseline) | pass |
-| Mutation | `composer mutation` | MSI ≥ 80 and covered-code MSI ≥ 80 (§19.4) | 897 mutants: 868 killed, 2 timed out, 17 errored, 10 escaped; MSI 98.89 %, covered-code MSI 98.89 %; mutation code coverage 100 % (§7) | pass |
+| Coding standard | `composer cs-check` | PER-CS (E-045, E-046) | 0 of 71 files to fix | pass |
+| Complexity | `composer complexity`, `composer phpstan` | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4 per method of `src`; cognitive ≤ 15 (§13) | 132 methods; no accepted breach (empty baseline) | pass |
+| Mutation | `composer mutation` | MSI ≥ 80 and covered-code MSI ≥ 80 (§19.4) | 908 mutants: 879 killed, 2 timed out, 17 errored, 10 escaped; MSI 98.90 %, covered-code MSI 98.90 %; mutation code coverage 100 % (§7) | pass |
 | Security | `composer security` | valid manifest and lock, no advisory, no secret | manifest and lock valid; no advisories in the runtime lock or in `.kcode/composer.lock`; secret scan 0 findings (self-test ok) | pass |
 
-Line coverage of `src` by the unit and integration suites is 100 % (499
-of 499 statements; PCOV, `phpunit --coverage-clover`); §29.1 sets no
+Line coverage of `src` by the unit and integration suites is 100 % (508
+of 508 statements; PCOV, `phpunit --coverage-clover`); §29.1 sets no
 coverage budget, mutation testing is the gate (§7).
 
 `composer sbom` writes a CycloneDX 1.5 document with 2 runtime components
@@ -49,6 +61,11 @@ kariricode/property-inspector 3.0.0 (`ReflectionPropertyInspector`,
 the pipelines against kariricode/processor-pipeline 2.0.0.
 The behaviour the CHANGELOG lists as fixed was reproduced on 1.1.0 and
 on the tarball before it was written down.
+
+On 2026-12-06 hydration ran again against kariricode/property-inspector
+3.0.0, with a target whose declared properties are not initialized: it
+is hydrated where the payload has values, its other properties stay
+uninitialized, and a nested DTO the target holds is still filled.
 
 ## 2. Environment and Metadata
 
@@ -161,8 +178,9 @@ mutant, a 5 s time-out. Timed-out and errored mutants count as detected.
 | 2 | tests at the default `depth` of 512 and at both ends of its range for JSON and query strings, a multi-key deserialization in the engine suite, a malformed document type, errors already in libxml's buffer, a nested array in a map record without a header; the CSV message for a missing key names it by path; `ScalarText` without the null arm, which the cast covers; the query parser's segment list named; `XmlTree` tells lists by value, not by `isset()`; libxml's buffer cleared before parsing too | 897 | 10 | 98.89 % | 98.89 % |
 | 3 | NUL among the characters `escape_formulas` escapes (ASVS 5.0 V1.2.10); documentation | 897 | 10 | 98.89 % | 98.89 % |
 | 4 | toolchain: KaririCode Devkit 1.3.1, Infection 0.35.10 (more mutants end as errors, fewer as time-outs; the same 10 escape); no change to `src` | 897 | 10 | 98.89 % | 98.89 % |
+| 5 | the target's declarations read from its class (`SerializedProperties::of()`); tests of a target with uninitialized properties, of a nested DTO the target does not hold yet, of the inspector's refusal on an object to serialize, of declarations read from the class | 908 | 10 | 98.90 % | 98.90 % |
 
-Run 4 is this record's. The escaped mutants are equivalent:
+Run 5 is this record's. The escaped mutants are equivalent:
 
 | File | Escaped | Why equivalent |
 |---|---|---|

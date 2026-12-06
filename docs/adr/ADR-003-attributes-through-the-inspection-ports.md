@@ -68,7 +68,13 @@ carry the attribute asked for; the applier writes values into a copy.
    The target is an instance the application built, so its constructor
    ran and its defaults stand for what the payload lacks. A nested
    object the target holds is hydrated from a nested map; lists stay
-   arrays. Keys no declared property maps to are ignored.
+   arrays. Keys no declared property maps to are ignored. The target's
+   declarations are read by reflection on its class, with the values of
+   its initialized properties only (`SerializedProperties::of()`): the
+   inspector refuses an annotated property that is not initialized, and
+   a target is often an empty instance whose typed properties are not
+   (amended 2026-12-06; until then a target without defaults was
+   refused).
 5. Before a value is written, `Core\PropertyType` checks it against the
    property's settable type (the set hook's parameter, or the declared
    type) as `strict_types` would: an int fits int and float, a string
@@ -102,6 +108,8 @@ carry the attribute asked for; the applier writes values into a copy.
 
 ## Alternatives Considered
 
+- **Read the target through the inspector:** it requires initialized
+  annotated properties, which an empty target does not have.
 - **Coerce scalars for text formats** ("41" to 41, "true" to true):
   every coercion rule is a policy the mapper owns; doing it here would
   make two places disagree.

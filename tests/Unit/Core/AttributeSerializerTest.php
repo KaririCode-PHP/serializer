@@ -14,7 +14,9 @@ use KaririCode\Serializer\Exception\PayloadMismatchException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use KaririCode\Serializer\Tests\Support\Address;
 use KaririCode\Serializer\Tests\Support\Customer;
+use KaririCode\Serializer\Tests\Support\Draft;
 use KaririCode\Serializer\Tests\Support\Duplicate;
+use KaririCode\Serializer\Tests\Support\FailedInspection;
 use KaririCode\Serializer\Tests\Support\Guarded;
 use KaririCode\Serializer\Tests\Support\Money;
 use KaririCode\Serializer\Tests\Support\Node;
@@ -28,6 +30,7 @@ use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
 
 // ── Unit: AttributeSerializerTest ────────────────────────────────────
 // Objects by their #[Serialize] properties, payloads into copies.
@@ -188,6 +191,53 @@ final class AttributeSerializerTest extends TestCase
         $copy = $this->serializer->deserialize(payload: '{"name":"Bia","e-mail":"x@example.org","age":41}', target: new Customer(), format: 'json', groups: ['create']);
 
         self::assertSame(['Bia', '', 41], [$copy->name, $copy->email, $copy->age]);
+    }
+
+    #[Test]
+    public function aTargetWithUninitializedPropertiesIsHydratedWhereThePayloadHasValues(): void
+    {
+        $draft = $this->serializer->deserialize(payload: '{"count":3,"heading":"Draft 1","views":9,"kind":"x"}', target: new Draft(), format: 'json');
+
+        self::assertSame([3, 'Draft 1', 'draft'], [$draft->count, $draft->title, Draft::$kind]);
+
+        foreach (['address', 'note', 'views'] as $property) {
+            self::assertFalse((new ReflectionProperty(Draft::class, $property))->isInitialized($draft), $property);
+        }
+
+        self::assertSame([], $this->inspector->inspected, 'the target is read from its class, not inspected');
+    }
+
+    #[Test]
+    public function aNestedObjectTheTargetDoesNotHoldYetIsNotBuilt(): void
+    {
+        $this->expectException(PayloadMismatchException::class);
+        $this->expectExceptionMessage('[SER_3523] The value at "address" does not fit "' . str_replace('\\', '\\\\', Draft::class) . '::$address" (array given).');
+
+        $this->serializer->hydrate(['address' => ['city' => 'Crato']], new Draft());
+    }
+
+    #[Test]
+    public function anObjectToSerializeHasItsDeclaredPropertiesInitialized(): void
+    {
+        $this->expectException(FailedInspection::class);
+
+        $this->serializer->serialize(new Draft(), 'json');
+    }
+
+    #[Test]
+    public function theDeclarationsOfATargetAreReadFromItsClass(): void
+    {
+        $customer = new Customer(name: 'Ana', address: new Address(city: 'Crato'));
+        $all = SerializedProperties::of(target: $customer);
+        $created = SerializedProperties::of(target: new Draft(), groups: ['create']);
+
+        self::assertTrue($all->declared());
+        self::assertSame(['name' => 'name', 'e-mail' => 'email', 'plan' => 'plan', 'address' => 'address', 'age' => 'age', 'previous' => 'previous'], $all->properties());
+        self::assertSame('Ana', $all->values()['name']);
+        self::assertSame($customer->address, $all->values()['address']);
+        self::assertSame(['count' => 'count', 'heading' => 'title', 'address' => 'address'], $created->properties());
+        self::assertSame(['count' => null, 'heading' => null, 'address' => null], $created->values());
+        self::assertFalse(SerializedProperties::of(target: new Undeclared())->declared());
     }
 
     #[Test]

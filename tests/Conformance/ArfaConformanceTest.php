@@ -50,6 +50,7 @@ final class ArfaConformanceTest extends TestCase
      */
     private const array OBJECT_PARAMETERS = [
         'KaririCode\Serializer\Core\SerializedProperties::handleAttribute',
+        'KaririCode\Serializer\Core\SerializedProperties::of',
         'KaririCode\Serializer\Core\AttributeSerializer::serialize',
         'KaririCode\Serializer\Core\AttributeSerializer::deserialize',
         'KaririCode\Serializer\Core\AttributeSerializer::hydrate',
