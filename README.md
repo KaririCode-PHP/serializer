@@ -1,21 +1,42 @@
 # KaririCode Serializer
 
 [![CI](https://github.com/KaririCode-PHP/serializer/actions/workflows/ci.yml/badge.svg)](https://github.com/KaririCode-PHP/serializer/actions/workflows/ci.yml)
-![PHP 8.4+](https://img.shields.io/badge/PHP-8.4%2B-777BB4)
-![ARFA 1.3 level 1](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)
-![License MIT](https://img.shields.io/badge/license-MIT-green)
+[![Packagist](https://img.shields.io/packagist/v/kariricode/serializer)](https://packagist.org/packages/kariricode/serializer)
+[![PHP](https://img.shields.io/badge/PHP-%5E8.4-777BB4)](composer.json)
+[![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+[![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
+[![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
 
-Multi-format serialization for PHP 8.4: JSON, XML, CSV and query
-strings, written from plain data and read back into arrays. What a
-format cannot hold is refused with the path to it instead of being
-dropped, cast or cut; payloads are read strictly — XML without document
-types, CSV per RFC 4180, query strings without PHP's key mangling, JSON
-without lost digits. DTOs serialize through opt-in `#[Serialize]`
-attributes, and payloads hydrate copies of readonly DTOs with
-type-checked values. Part of the KaririCode Framework; Spec V4.3.3,
-ARFA 1.3 level 1.
+Serializes to JSON, XML, CSV and query strings, refusing what a format cannot hold instead of dropping it.
 
-## 1. Features
+Multi-format serialization for PHP 8.4: JSON, XML, CSV and query strings,
+written from plain data and read back into arrays. What a format cannot hold is
+refused with the path to it instead of being dropped, cast or cut; payloads are
+read strictly — XML without document types, CSV per RFC 4180, query strings
+without PHP's key mangling, JSON without lost digits. DTOs serialize through
+opt-in `#[Serialize]` attributes, and payloads hydrate copies of readonly DTOs
+with type-checked values.
+
+## Contents
+
+- [Features](#features)
+- [Requirements](#requirements)
+- [Installation](#installation)
+- [Usage](#usage)
+- [Formats and parameters](#formats-and-parameters)
+- [Attributes](#attributes)
+- [Results and events](#results-and-events)
+- [Integrations](#integrations)
+- [Errors](#errors)
+- [Conformance](#conformance)
+- [Development](#development)
+- [Documentation](#documentation)
+- [Security](#security)
+- [Contributing](#contributing)
+- [Changelog](#changelog)
+- [License](#license)
+
+## Features
 
 - **Four formats** behind one engine — `json`, `xml`, `csv`,
   `query_string` — and a registry for your own (SPEC-002).
@@ -45,16 +66,18 @@ ARFA 1.3 level 1.
 - **No dependencies** beyond kariricode/contract and
   kariricode/exception.
 
-## 2. Installation
+## Requirements
+
+PHP 8.4 or later, with the dom, libxml and mbstring extensions.
+
+## Installation
 
 ```bash
 composer require kariricode/serializer
 composer require kariricode/property-inspector   # only for #[Serialize] on objects
 ```
 
-PHP 8.4 or later, with the dom, libxml and mbstring extensions.
-
-## 3. Quick Start
+## Usage
 
 ```php
 <?php
@@ -121,7 +144,7 @@ The float 3.0 stays 3.0 in every format, false is written as `false`
 (PHP's cast would write an empty string), and the big integer of the
 JSON payload keeps all its digits.
 
-## 4. Formats and Parameters
+## Formats and parameters
 
 Parameters go per call (`serialize($data, $format, $parameters)`) and
 are checked: a wrong type or value throws `InvalidFormatException`.
@@ -147,7 +170,7 @@ format's rules. Points worth knowing:
 - JSON writes `{}` and `[]` alike as `[]`: an empty PHP array has no
   other form.
 
-## 5. Attributes
+## Attributes
 
 ```php
 use KaririCode\PropertyInspector\Core\ReflectionChangeApplier;
@@ -212,7 +235,7 @@ $input = $serializer->hydrate($validatedArray, new CustomerInput());
   not set stay as they were. An object you serialize has its declared
   properties initialized: the inspector reads their values.
 
-## 6. Results and Events
+## Results and events
 
 `serialize()` returns a `SerializationResult` with `data`, `payload`,
 `format` and `payloadSize()`; `deserialize()` returns the array. An
@@ -227,25 +250,7 @@ $engine = new SerializerEngine(observer: static fn (object $event) => $dispatche
 The completed event holds the data and the payload: log the format and
 `payloadSize()`, not the result.
 
-## 7. Exceptions
-
-Every exception implements `SerializerException` and carries a code from
-SER 3500–3599:
-
-| Code | Exception | Family | Meaning |
-|---|---|---|---|
-| 3501–3504 | InvalidFormatException | Configuration | a format registered twice, unknown or unnamed; a parameter of the wrong type or value |
-| 3505 | InvalidAttributeException | Configuration | `#[Serialize]` with an empty name or invalid groups, two properties under one name, an object that declares nothing |
-| 3521 | UnencodableDataException | Validation | data the format cannot hold, with its path |
-| 3522 | MalformedPayloadException | Protocol | a payload that breaks its format's grammar |
-| 3523 | PayloadMismatchException | Validation | a payload value that does not fit its property |
-| 3540 | ConfigurationException | Configuration | a container binding of the wrong type |
-| 3560 | UnsupportedInputException | Validation | a processor received the wrong type |
-
-Messages name formats, parameters, paths of keys and types — never
-values or payload text.
-
-## 8. Integrations
+## Integrations
 
 ```php
 use KaririCode\ProcessorPipeline\Pipeline\Pipeline;
@@ -267,15 +272,34 @@ In a processor-pipeline, a stage that throws reaches the caller as
 `AttributeSerializer` (bind a `PropertyInspector` and a
 `PropertyChangeApplier` for it).
 
-## 9. Security
+## Errors
 
-The serializer writes data and reads payloads; it does not validate
-them. Validate what you deserialize, escape formulas in CSV that people
-open in spreadsheets, and bound request bodies before reading them. See
-[SECURITY.md](SECURITY.md) for the threat model and the ASVS 5.0
-mapping.
+Every exception implements `SerializerException` and carries a code from
+SER 3500–3599:
 
-## 10. Architecture and Quality
+| Code | Exception | Family | Meaning |
+|---|---|---|---|
+| 3501–3504 | InvalidFormatException | Configuration | a format registered twice, unknown or unnamed; a parameter of the wrong type or value |
+| 3505 | InvalidAttributeException | Configuration | `#[Serialize]` with an empty name or invalid groups, two properties under one name, an object that declares nothing |
+| 3521 | UnencodableDataException | Validation | data the format cannot hold, with its path |
+| 3522 | MalformedPayloadException | Protocol | a payload that breaks its format's grammar |
+| 3523 | PayloadMismatchException | Validation | a payload value that does not fit its property |
+| 3540 | ConfigurationException | Configuration | a container binding of the wrong type |
+| 3560 | UnsupportedInputException | Validation | a processor received the wrong type |
+
+Messages name formats, parameters, paths of keys and types — never
+values or payload text.
+
+## Conformance
+
+| Standard | Declared in `composer.json` |
+|---|---|
+| KaririCode Specification | V4.3.3 |
+| ARFA | 1.3, level 1 |
+| OWASP ASVS | 5.0, level 2 |
+| Error codes | SER 3500–3599 |
+
+### Quality gates
 
 | Gate | Result |
 |---|---|
@@ -288,6 +312,52 @@ The gates run through KaririCode Devkit (`kcode`); see
 [CONTRIBUTING.md](CONTRIBUTING.md). Design decisions are in
 [docs/adr](docs/adr), the specification in [docs/spec](docs/spec).
 
-## 11. License
+## Development
 
-MIT — see [LICENSE](LICENSE).
+The tools come from
+[KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`); nothing
+is in `require-dev`.
+
+```bash
+composer install   # the runtime dependencies
+kcode init         # the toolchain pinned in devkit.php, into .kcode/
+composer check     # every gate: style, static analysis, complexity, tests, mutation
+composer test      # the test suites
+composer mutation  # mutation testing
+composer security  # Composer audit and the secret scan
+composer sbom      # CycloneDX SBOM
+```
+
+## Documentation
+
+- [SPEC-001: KaririCode\Serializer 2.0 — The Engine](docs/spec/SPEC-001-serialization-engine.md)
+- [SPEC-002: KaririCode\Serializer 2.0 — Format Reference](docs/spec/SPEC-002-format-reference.md)
+- [Architecture decision records](docs/adr) (8)
+- [QD-V433-COMPLIANCE: kariricode/serializer 2.0.0](docs/quality/QD-V433-COMPLIANCE.md)
+- [KaririCode\Serializer — Documentation](docs/README.md)
+
+## Security
+
+The serializer writes data and reads payloads; it does not validate
+them. Validate what you deserialize, escape formulas in CSV that people
+open in spreadsheets, and bound request bodies before reading them. See
+[SECURITY.md](SECURITY.md) for the threat model and the ASVS 5.0
+mapping.
+
+Report a vulnerability privately, as [SECURITY.md](SECURITY.md) describes;
+please do not open a public issue.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md) for the setup and the code rules.
+Questions and bug reports go to
+[GitHub issues](https://github.com/KaririCode-PHP/serializer/issues); pull
+requests must pass `composer check`.
+
+## Changelog
+
+See [CHANGELOG.md](CHANGELOG.md).
+
+## License
+
+[MIT](LICENSE) © KaririCode Framework
