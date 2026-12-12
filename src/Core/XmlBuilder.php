@@ -36,6 +36,8 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *     // <root id="7"><tags><item>a</item><item>b</item></tags></root>
  *
  * References: XML 1.0 (Fifth Edition) §2.2 and §2.3; ADR-005; SPEC-002 §2.
+ *
+ * @api
  */
 final class XmlBuilder
 {

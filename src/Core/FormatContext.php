@@ -29,6 +29,8 @@ use KaririCode\Serializer\Exception\InvalidFormatException;
  *     $context->stringParameter('separator', ','); // ';'
  *
  * References: ADR-001; SPEC-001 §4.
+ *
+ * @api
  */
 final readonly class FormatContext implements SerializationContext
 {

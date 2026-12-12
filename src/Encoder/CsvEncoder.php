@@ -44,6 +44,8 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *     $engine->deserialize("id,note\r\n1,\"a, b\"\r\n", 'csv');             // [['id' => '1', 'note' => 'a, b']]
  *
  * References: RFC 4180; OWASP CSV Injection; OWASP ASVS 5.0 V1.2.10; ADR-008; SPEC-002 §3.
+ *
+ * @api
  */
 final readonly class CsvEncoder implements Encoder
 {

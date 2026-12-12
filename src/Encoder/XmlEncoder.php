@@ -41,6 +41,8 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
  *     // <root id="7"><name>Ana</name><tags><item>a</item><item>b</item></tags></root>
  *
  * References: XML 1.0 (Fifth Edition); OWASP XML External Entity Prevention Cheat Sheet; ADR-005; SPEC-002 §2.
+ *
+ * @api
  */
 final readonly class XmlEncoder implements Encoder
 {

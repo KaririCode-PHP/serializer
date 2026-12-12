@@ -40,6 +40,8 @@ use KaririCode\Serializer\Exception\ConfigurationException;
  *     $engine = $container->get(SerializerEngine::class);
  *
  * References: kariricode/contract DI\ServiceProvider; ADR-006.
+ *
+ * @api
  */
 final readonly class SerializerServiceProvider implements ServiceProvider
 {

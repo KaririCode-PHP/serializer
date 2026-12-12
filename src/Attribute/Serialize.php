@@ -36,6 +36,8 @@ use KaririCode\Serializer\Exception\InvalidAttributeException;
  *     public string $email;
  *
  * References: ADR-003; SPEC-001 §7.
+ *
+ * @api
  */
 #[Attribute(Attribute::TARGET_PROPERTY)]
 final readonly class Serialize

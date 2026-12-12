@@ -28,6 +28,8 @@ namespace KaririCode\Serializer\Contract;
  *     $depth = $context->intParameter(name: 'depth', default: 512, minimum: 1, maximum: 2_147_483_647);
  *
  * References: ADR-001; SPEC-001 §4.
+ *
+ * @api
  */
 interface SerializationContext
 {

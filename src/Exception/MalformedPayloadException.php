@@ -30,6 +30,8 @@ use Throwable;
  *     throw MalformedPayloadException::because(format: 'csv', reason: 'record 3 has 4 fields, the header 3');
  *
  * References: ADR-004; ADR-005; ADR-008; SPEC-002.
+ *
+ * @api
  */
 final class MalformedPayloadException extends ProtocolBase implements SerializerException
 {

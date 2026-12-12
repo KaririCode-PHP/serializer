@@ -26,6 +26,8 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *     throw ConfigurationException::invalidBinding(PropertyInspector::class, 'array');
  *
  * References: ADR-004; ADR-006.
+ *
+ * @api
  */
 final class ConfigurationException extends ConfigurationBase implements SerializerException
 {

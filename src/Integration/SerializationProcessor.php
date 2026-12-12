@@ -32,6 +32,8 @@ use KaririCode\Serializer\Exception\UnsupportedInputException;
  *     new Pipeline([$sanitize, $validate, new SerializationProcessor($engine, 'json')]);
  *
  * References: kariricode/contract Processor and Serializer; ADR-006.
+ *
+ * @api
  */
 final readonly class SerializationProcessor implements Processor, Serializer
 {

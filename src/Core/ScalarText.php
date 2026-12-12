@@ -28,6 +28,8 @@ namespace KaririCode\Serializer\Core;
  *     ScalarText::of(2.0);       // '2.0'
  *
  * References: ADR-002; SPEC-002.
+ *
+ * @api
  */
 final class ScalarText
 {

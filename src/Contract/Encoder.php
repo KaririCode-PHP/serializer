@@ -35,6 +35,8 @@ namespace KaririCode\Serializer\Contract;
  *     }
  *
  * References: ADR-001; ADR-002; SPEC-001 §3.
+ *
+ * @api
  */
 interface Encoder
 {

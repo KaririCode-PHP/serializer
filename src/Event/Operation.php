@@ -24,6 +24,8 @@ namespace KaririCode\Serializer\Event;
  *     if ($event->operation === Operation::Deserialize) { $metrics->increment('payloads_read'); }
  *
  * References: ADR-006; ARFA 1.3 P5 and E-003 (pure: nothing reads a backing value).
+ *
+ * @api
  */
 enum Operation
 {

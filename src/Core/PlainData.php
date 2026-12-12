@@ -36,6 +36,8 @@ use UnitEnum;
  *     // ['status' => 'active', 'total' => 9.5]
  *
  * References: ADR-002; kariricode/contract SerializableData (errata E-001); SPEC-001 §3.
+ *
+ * @api
  */
 final class PlainData
 {

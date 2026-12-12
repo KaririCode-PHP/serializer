@@ -45,6 +45,8 @@ use ReflectionClass;
  *     SerializedProperties::of(target: new CustomerInput(), groups: ['create'])->properties();
  *
  * References: kariricode/contract ADR-007 (Inspection); ADR-003.
+ *
+ * @api
  */
 final class SerializedProperties implements PropertyAttributeHandler
 {
