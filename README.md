@@ -86,7 +86,7 @@ declare(strict_types=1);
 
 use KaririCode\Serializer\Core\SerializerEngine;
 
-require __DIR__ . '/vendor/autoload.php';
+require 'vendor/autoload.php';
 
 $engine = new SerializerEngine();
 
@@ -173,6 +173,7 @@ format's rules. Points worth knowing:
 ## Attributes
 
 ```php
+// illustrative — needs kariricode/property-inspector, the suggested implementation of the Inspection ports, and the engine of the quickstart
 use KaririCode\PropertyInspector\Core\ReflectionChangeApplier;
 use KaririCode\PropertyInspector\Core\ReflectionPropertyInspector;
 use KaririCode\Serializer\Attribute\Serialize;
@@ -244,6 +245,8 @@ timestamp) and a `SerializationCompletedEvent` (result, operation,
 duration in ms) per call:
 
 ```php
+use KaririCode\Serializer\Core\SerializerEngine;
+
 $engine = new SerializerEngine(observer: static fn (object $event) => $dispatcher->dispatch($event));
 ```
 
@@ -253,6 +256,7 @@ The completed event holds the data and the payload: log the format and
 ## Integrations
 
 ```php
+// illustrative — needs kariricode/processor-pipeline and your container
 use KaririCode\ProcessorPipeline\Pipeline\Pipeline;
 
 // kariricode/processor-pipeline 2, or anything that takes a contract Processor
