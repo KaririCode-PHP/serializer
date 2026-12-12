@@ -27,6 +27,7 @@ with type-checked values.
 - [Attributes](#attributes)
 - [Results and events](#results-and-events)
 - [Integrations](#integrations)
+- [Limits](#limits)
 - [Errors](#errors)
 - [Conformance](#conformance)
 - [Compatibility](#compatibility)
@@ -276,6 +277,12 @@ In a processor-pipeline, a stage that throws reaches the caller as
 `getPrevious()`. The provider binds the registry, the engine and the
 `AttributeSerializer` (bind a `PropertyInspector` and a
 `PropertyChangeApplier` for it).
+
+## Limits
+
+- Only plain data is serialized: objects must be converted first, and data a format cannot hold is refused rather than dropped ([ADR-002](docs/adr/ADR-002-plain-data-or-a-refusal.md)).
+- XML is read without document types: a document that relies on a DTD or entities is refused ([ADR-005](docs/adr/ADR-005-xml-without-document-types.md)).
+- With attributes, nothing is published or set unless declared, and they need an implementation of the Inspection ports, such as kariricode/property-inspector ([ADR-003](docs/adr/ADR-003-attributes-through-the-inspection-ports.md)).
 
 ## Errors
 
