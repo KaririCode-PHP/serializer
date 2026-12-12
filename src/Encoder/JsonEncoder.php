@@ -39,6 +39,8 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *     $engine->deserialize('{"order":12345678901234567890}', 'json');          // ['order' => '12345678901234567890']
  *
  * References: RFC 8259; ADR-002; SPEC-002 §1.
+ *
+ * @api
  */
 final readonly class JsonEncoder implements Encoder
 {

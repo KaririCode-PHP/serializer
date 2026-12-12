@@ -38,6 +38,8 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *     // 'q=a%20b&page=2&tags%5B0%5D=x&tags%5B1%5D=y'
  *
  * References: RFC 3986 §2.1; WHATWG URL Standard; ADR-008; SPEC-002 §4.
+ *
+ * @api
  */
 final readonly class QueryStringEncoder implements Encoder
 {

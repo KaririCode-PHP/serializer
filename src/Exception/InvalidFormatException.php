@@ -27,6 +27,8 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *     throw InvalidFormatException::unknownFormat('yaml');
  *
  * References: ADR-001; ADR-004; SPEC-001 §5.
+ *
+ * @api
  */
 final class InvalidFormatException extends ConfigurationBase implements SerializerException
 {

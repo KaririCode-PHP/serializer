@@ -39,6 +39,8 @@ use KaririCode\Serializer\Result\SerializationResult;
  *     $engine->deserialize("id,name\r\n7,Ana\r\n", 'csv');                    // [['id' => '7', 'name' => 'Ana']]
  *
  * References: ADR-001; ADR-002; ADR-006; SPEC-001.
+ *
+ * @api
  */
 final readonly class SerializerEngine
 {

@@ -25,6 +25,8 @@ namespace KaririCode\Serializer\Configuration;
  *     new SerializerEngine(configuration: new SerializerConfiguration(defaultFormat: 'xml', prettyPrint: true));
  *
  * References: ADR-001; SPEC-001 §6.
+ *
+ * @api
  */
 final readonly class SerializerConfiguration
 {

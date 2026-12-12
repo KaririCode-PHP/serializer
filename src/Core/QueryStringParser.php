@@ -32,6 +32,8 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
  *     // ['user.name' => 'Ana Lima', 'tags' => ['a', 'b']]
  *
  * References: WHATWG URL Standard, application/x-www-form-urlencoded; ADR-008; SPEC-002 §4.
+ *
+ * @api
  */
 final class QueryStringParser
 {

@@ -31,6 +31,8 @@ use Throwable;
  *     throw UnencodableDataException::cannotHold(format: 'csv', path: 'orders.0.items', what: 'a nested array');
  *
  * References: ADR-002; ADR-004; SPEC-002.
+ *
+ * @api
  */
 final class UnencodableDataException extends ValidationBase implements SerializerException
 {

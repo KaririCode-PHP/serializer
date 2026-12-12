@@ -34,6 +34,8 @@ use KaririCode\Serializer\Exception\InvalidFormatException;
  *     $registry->register(new NdjsonEncoder());
  *
  * References: ADR-001; SPEC-002.
+ *
+ * @api
  */
 final class InMemoryEncoderRegistry implements EncoderRegistry
 {

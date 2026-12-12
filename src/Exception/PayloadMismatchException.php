@@ -29,6 +29,8 @@ use Throwable;
  *     throw PayloadMismatchException::doesNotFit(path: 'age', property: Customer::class . '::$age', type: 'string');
  *
  * References: ADR-003; ADR-004.
+ *
+ * @api
  */
 final class PayloadMismatchException extends ValidationBase implements SerializerException
 {

@@ -28,6 +28,8 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
  *     throw InvalidAttributeException::duplicateName(Customer::class, 'email');
  *
  * References: ADR-003; ADR-004.
+ *
+ * @api
  */
 final class InvalidAttributeException extends ConfigurationBase implements SerializerException
 {

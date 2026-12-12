@@ -53,6 +53,8 @@ use UnitEnum;
  *     $copy = $serializer->deserialize(payload: $json, target: new CustomerInput(), format: 'json', groups: ['create']);
  *
  * References: kariricode/property-inspector ADR-006 and ADR-008; OWASP Mass Assignment Cheat Sheet; ADR-003.
+ *
+ * @api
  */
 final readonly class AttributeSerializer
 {

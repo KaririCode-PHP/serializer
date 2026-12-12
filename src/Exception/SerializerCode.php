@@ -32,6 +32,8 @@ use KaririCode\Exception\ErrorCode;
  *     $error->errorCode === SerializerCode::UnknownFormat; // [SER_3502]
  *
  * References: ADR-004; kariricode/exception CODE-BLOCKS.md.
+ *
+ * @api
  */
 enum SerializerCode: int implements ErrorCode
 {

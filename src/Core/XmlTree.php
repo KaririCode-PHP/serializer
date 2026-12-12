@@ -36,6 +36,8 @@ use DOMText;
  *     // <root id="7"><tags><item>a</item></tags></root> gives ['@id' => '7', 'tags' => ['a']]
  *
  * References: ADR-005; SPEC-002 §2.
+ *
+ * @api
  */
 final class XmlTree
 {

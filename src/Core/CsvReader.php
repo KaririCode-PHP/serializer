@@ -36,6 +36,8 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
  *     // [['name', 'note'], ['Ana', 'a, b']]
  *
  * References: RFC 4180 §2; ADR-008; SPEC-002 §3.
+ *
+ * @api
  */
 final class CsvReader
 {

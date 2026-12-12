@@ -26,6 +26,8 @@ namespace KaririCode\Serializer\Contract;
  *     $registry->resolve('ndjson')->decode($payload, $context);
  *
  * References: ADR-001; SPEC-001 §2.
+ *
+ * @api
  */
 interface EncoderRegistry
 {
