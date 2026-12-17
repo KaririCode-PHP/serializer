@@ -33,8 +33,8 @@ integer out of its range and the length of a CSV character.
 `FormatContext::invalid()` and `CsvReader::malformed()` built exceptions
 that their callers threw, so the exceptions reported the helpers' lines.
 The seven classes inherited the public constructor of their base, and none
-carried typed data. Of twenty inline overrides, none gave a reason and four
-changed nothing. Writing and reading payloads, which an application does on
+carried typed data. Of twenty-one inline overrides, one gave a reason that
+named no tool limitation, the others none, and four changed nothing. Writing and reading payloads, which an application does on
 the requests it serves, had no lane.
 
 ## Decision
@@ -83,14 +83,15 @@ the requests it serves, had no lane.
    `UnsupportedInputException::$givenType`.
 4. **Constructors.** The seven classes declare the constructor they
    inherited, with `@deprecated 3.1.0 Private in 4.0.0`.
-5. **Inline overrides.** Removing all twenty was tried, together and one by
-   one: four change nothing and go (`@var mixed $group` of `Serialize`, the
+5. **Inline overrides.** Removing all twenty-one was tried, together and one
+   by one: four change nothing and go (`@var mixed $group` of `Serialize`, the
    third `@var mixed $value` of `FormatContext`, `@var DOMAttr $attribute`
    and `@var DOMNode $node` of `XmlTree`, whose imports go with them); each
-   of the other sixteen still hides a Psalm or PHPStan error and names the
+   of the other seventeen still hides a Psalm or PHPStan error and names the
    limitation: `MixedAssignment` for any mixed value, even one narrowed next
-   (fifteen); and a value, which neither analyser narrows from the flag kept
-   for its key in another array.
+   (fifteen); a value, which neither analyser narrows from the flag kept for
+   its key in another array; and a scalar of plain data, which neither can
+   tell from a mixed parameter.
 6. **A serialize lane.** `serializer-serialize` writes the README's order
    1,000 times per pass as JSON and its items as CSV, and reads the JSON
    back; it reads every result, disables the cycle collector and fails when

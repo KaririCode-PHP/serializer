@@ -91,7 +91,7 @@ final readonly class QueryStringEncoder implements Encoder
     private static function pair(string $name, mixed $value, string $path, string $format): array
     {
         if (!is_array($value)) {
-            /** @var bool|int|float|string|null $value plain data: arrays are handled below */
+            /** @var bool|int|float|string|null $value plain data that is not an array is a scalar or null, which the analysers cannot tell from a mixed parameter (E-077) */
             return [$name . '=' . rawurlencode(ScalarText::of($value))];
         }
 

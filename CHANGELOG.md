@@ -40,7 +40,7 @@ or a parser's own words.
   not parse says so, and `json_decode()`'s reason stays in the previous
   exception (E-047). Messages are not part of the compatibility promise
   (§32.3).
-- Sixteen inline overrides name the analyser limitation beside them; four
+- Seventeen inline overrides name the analyser limitation beside them; four
   that changed nothing go, with two imports they alone used (E-077).
 - The PER-CS rule set takes its canonical name, `@PER-CS3x0`; a test drops
   its `test` prefix (§19.8).
