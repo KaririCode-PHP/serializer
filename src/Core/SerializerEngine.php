@@ -10,7 +10,7 @@ use KaririCode\Serializer\Contract\EncoderRegistry;
 use KaririCode\Serializer\Event\Operation;
 use KaririCode\Serializer\Event\SerializationCompletedEvent;
 use KaririCode\Serializer\Event\SerializationStartedEvent;
-use KaririCode\Serializer\Result\SerializationResult;
+use KaririCode\Serializer\Core\Result\SerializationResult;
 
 // ── Core: SerializerEngine ───────────────────────────────────────────
 // Writes data as a payload of a format and reads payloads back.

@@ -11,7 +11,7 @@ use KaririCode\Serializer\Attribute\Serialize;
 use KaririCode\Serializer\Exception\InvalidAttributeException;
 use KaririCode\Serializer\Exception\PayloadMismatchException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
-use KaririCode\Serializer\Result\SerializationResult;
+use KaririCode\Serializer\Core\Result\SerializationResult;
 use ReflectionProperty;
 use UnitEnum;
 

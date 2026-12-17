@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Serializer\Tests\Unit\Encoder;
+namespace KaririCode\Serializer\Tests\Unit\Core\Encoder;
 
 use JsonException;
 use KaririCode\Serializer\Core\FormatContext;
 use KaririCode\Serializer\Core\PlainData;
 use KaririCode\Serializer\Core\SerializerEngine;
-use KaririCode\Serializer\Encoder\JsonEncoder;
+use KaririCode\Serializer\Core\Encoder\JsonEncoder;
 use KaririCode\Serializer\Exception\InvalidFormatException;
 use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\UnencodableDataException;

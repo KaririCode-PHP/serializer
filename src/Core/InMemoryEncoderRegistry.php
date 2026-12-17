@@ -6,10 +6,10 @@ namespace KaririCode\Serializer\Core;
 
 use KaririCode\Serializer\Contract\Encoder;
 use KaririCode\Serializer\Contract\EncoderRegistry;
-use KaririCode\Serializer\Encoder\CsvEncoder;
-use KaririCode\Serializer\Encoder\JsonEncoder;
-use KaririCode\Serializer\Encoder\QueryStringEncoder;
-use KaririCode\Serializer\Encoder\XmlEncoder;
+use KaririCode\Serializer\Core\Encoder\CsvEncoder;
+use KaririCode\Serializer\Core\Encoder\JsonEncoder;
+use KaririCode\Serializer\Core\Encoder\QueryStringEncoder;
+use KaririCode\Serializer\Core\Encoder\XmlEncoder;
 use KaririCode\Serializer\Exception\InvalidFormatException;
 
 // ── Core: InMemoryEncoderRegistry ────────────────────────────────────

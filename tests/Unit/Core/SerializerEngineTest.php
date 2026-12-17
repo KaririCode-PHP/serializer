@@ -15,7 +15,7 @@ use KaririCode\Serializer\Event\SerializationCompletedEvent;
 use KaririCode\Serializer\Event\SerializationStartedEvent;
 use KaririCode\Serializer\Exception\InvalidFormatException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
-use KaririCode\Serializer\Result\SerializationResult;
+use KaririCode\Serializer\Core\Result\SerializationResult;
 use KaririCode\Serializer\Tests\Support\Chain;
 use KaririCode\Serializer\Tests\Support\Level;
 use KaririCode\Serializer\Tests\Support\Money;
