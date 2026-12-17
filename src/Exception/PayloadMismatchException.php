@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Exception;
 
+use KaririCode\Exception\ErrorCode;
 use KaririCode\Exception\ValidationException as ValidationBase;
 use Throwable;
 
@@ -34,11 +35,30 @@ use Throwable;
  */
 final class PayloadMismatchException extends ValidationBase implements SerializerException
 {
+    /** The path of the value in the payload. */
+    public private(set) string $path = '';
+
+    /** The property the value does not fit, as Class::$property. */
+    public private(set) string $property = '';
+
+    /** The debug type of the value. */
+    public private(set) string $givenType = '';
+
     /**
-     * @param string $property the property as Class::$name
+     * @deprecated 3.1.0 Private in 4.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-009).
      */
+    public function __construct(ErrorCode $errorCode, string $message, ?Throwable $previous = null)
+    {
+        parent::__construct(errorCode: $errorCode, message: $message, previous: $previous);
+    }
+
     public static function doesNotFit(string $path, string $property, string $type, ?Throwable $previous = null): self
     {
-        return new self(errorCode: SerializerCode::PayloadMismatch, message: 'The value at ' . self::quote($path) . ' does not fit ' . self::quote($property) . " ({$type} given).", previous: $previous);
+        $mismatch = new self(errorCode: SerializerCode::PayloadMismatch, message: 'The value at ' . self::quote($path) . ' does not fit ' . self::quote($property) . " ({$type} given).", previous: $previous);
+        $mismatch->path = $path;
+        $mismatch->property = $property;
+        $mismatch->givenType = $type;
+
+        return $mismatch;
     }
 }

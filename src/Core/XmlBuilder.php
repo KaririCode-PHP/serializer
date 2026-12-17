@@ -46,7 +46,7 @@ final class XmlBuilder
      */
     public static function fill(DOMElement $element, array $data, string $path, string $format): void
     {
-        /** @var mixed $value */
+        /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         foreach ($data as $key => $value) {
             $at = PlainData::join($path, $key);
 
@@ -84,7 +84,7 @@ final class XmlBuilder
     private static function child(DOMElement $element, string $name, mixed $value, array $where): void
     {
         $child = self::element(self::document($element), $name)
-            ?? throw UnencodableDataException::cannotHold(format: $where[1], path: $where[0], what: 'a key that is not an XML name');
+            ?? throw UnencodableDataException::xmlKeyNotAName(format: $where[1], path: $where[0]);
         $element->appendChild($child);
 
         if (is_array($value)) {
@@ -102,7 +102,7 @@ final class XmlBuilder
         $text = self::text(value: $value, path: $where[0], format: $where[1]);
 
         if (self::element(self::document($element), $name) === null) {
-            throw UnencodableDataException::cannotHold(format: $where[1], path: $where[0], what: 'a key that is not an XML attribute name');
+            throw UnencodableDataException::xmlKeyNotAnAttributeName(format: $where[1], path: $where[0]);
         }
 
         $element->setAttribute($name, $text);
@@ -111,14 +111,14 @@ final class XmlBuilder
     private static function text(mixed $value, string $path, string $format): string
     {
         if (!is_scalar($value) && $value !== null) {
-            throw UnencodableDataException::cannotHold(format: $format, path: $path, what: 'an array where an attribute or text needs a scalar');
+            throw UnencodableDataException::xmlArrayWhereAScalarIsNeeded(format: $format, path: $path);
         }
 
         $text = ScalarText::of($value);
 
         return preg_match('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', $text) === 0
             ? $text
-            : throw UnencodableDataException::cannotHold(format: $format, path: $path, what: 'text that is not UTF-8 or holds a character XML 1.0 does not allow');
+            : throw UnencodableDataException::xmlTextNotAllowed(format: $format, path: $path);
     }
 
     private static function document(DOMElement $element): DOMDocument

@@ -58,7 +58,7 @@ final readonly class XmlEncoder implements Encoder
         $document = new DOMDocument('1.0', 'UTF-8');
         $document->formatOutput = $context->boolParameter('pretty', false);
         $root = XmlBuilder::element($document, $context->stringParameter('root', 'root'))
-            ?? throw InvalidFormatException::invalidParameter(format: $context->format, parameter: 'root', expected: 'an XML name', given: 'another string');
+            ?? throw InvalidFormatException::xmlRootNotAName($context->format);
         $document->appendChild($root);
         XmlBuilder::fill(element: $root, data: $data, path: '', format: $context->format);
 
@@ -69,13 +69,13 @@ final readonly class XmlEncoder implements Encoder
     public function decode(string $payload, SerializationContext $context): array
     {
         if (str_contains($payload, '<!DOCTYPE')) {
-            throw MalformedPayloadException::because(format: $context->format, reason: 'it declares a document type, which is refused');
+            throw MalformedPayloadException::xmlDeclaresADocumentType($context->format);
         }
 
         $document = self::parse(payload: $payload, format: $context->format);
 
         if ($document->doctype !== null || $document->documentElement === null) {
-            throw MalformedPayloadException::because(format: $context->format, reason: 'it declares a document type, which is refused');
+            throw MalformedPayloadException::xmlDeclaresADocumentType($context->format);
         }
 
         $value = XmlTree::value($document->documentElement);
@@ -86,7 +86,7 @@ final readonly class XmlEncoder implements Encoder
     private static function parse(string $payload, string $format): DOMDocument
     {
         if ($payload === '') {
-            throw MalformedPayloadException::because(format: $format, reason: 'it is empty');
+            throw MalformedPayloadException::payloadEmpty($format);
         }
 
         $document = new DOMDocument();
@@ -103,6 +103,6 @@ final readonly class XmlEncoder implements Encoder
 
         return $loaded
             ? $document
-            : throw MalformedPayloadException::because(format: $format, reason: 'it is not well-formed (line ' . ($error->line ?? 0) . ')');
+            : throw MalformedPayloadException::xmlNotWellFormed(format: $format, line: $error->line ?? 0);
     }
 }

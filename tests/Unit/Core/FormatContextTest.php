@@ -57,8 +57,8 @@ final class FormatContextTest extends TestCase
         yield 'a boolean that is not' => [static fn(FormatContext $c): mixed => $c->boolParameter('s', true), 'The parameter "s" of the format "x" must be a boolean, string given.'];
         yield 'an integer that is not' => [static fn(FormatContext $c): mixed => $c->intParameter('f', 1), 'The parameter "f" of the format "x" must be an integer, float given.'];
         yield 'null where a string is needed' => [static fn(FormatContext $c): mixed => $c->stringParameter('n', ''), 'The parameter "n" of the format "x" must be a string, null given.'];
-        yield 'below the minimum' => [static fn(FormatContext $c): mixed => $c->intParameter(name: 'i', default: 1, minimum: 8), 'The parameter "i" of the format "x" must be an integer from 8 to ' . PHP_INT_MAX . ', 7 given.'];
-        yield 'above the maximum' => [static fn(FormatContext $c): mixed => $c->intParameter(name: 'i', default: 1, minimum: 0, maximum: 6), 'The parameter "i" of the format "x" must be an integer from 0 to 6, 7 given.'];
+        yield 'below the minimum' => [static fn(FormatContext $c): mixed => $c->intParameter(name: 'i', default: 1, minimum: 8), 'The parameter "i" of the format "x" must be an integer from 8 to ' . PHP_INT_MAX . '.'];
+        yield 'above the maximum' => [static fn(FormatContext $c): mixed => $c->intParameter(name: 'i', default: 1, minimum: 0, maximum: 6), 'The parameter "i" of the format "x" must be an integer from 0 to 6.'];
     }
 
     /**

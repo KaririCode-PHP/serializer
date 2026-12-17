@@ -139,7 +139,7 @@ final readonly class AttributeSerializer
         $walk = [$walk[0], $walk[1], [...$walk[2], spl_object_id($object)]];
         $data = [];
 
-        /** @var mixed $value */
+        /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         foreach ($properties->values() as $name => $value) {
             $data += [$name => $this->nested(value: $value, walk: $walk, path: PlainData::join($path, $name))];
         }
@@ -155,7 +155,7 @@ final readonly class AttributeSerializer
         if (is_array($value)) {
             $items = [];
 
-            /** @var mixed $item */
+            /** @var mixed $item Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
             foreach ($value as $key => $item) {
                 $items += [$key => $this->nested(value: $item, walk: $walk, path: PlainData::join($path, $key))];
             }
@@ -168,7 +168,7 @@ final readonly class AttributeSerializer
         }
 
         if (in_array(needle: spl_object_id($value), haystack: $walk[2], strict: true)) {
-            throw UnencodableDataException::cannotHold(format: $walk[0], path: $path, what: 'a reference cycle');
+            throw UnencodableDataException::referenceCycle(format: $walk[0], path: $path);
         }
 
         return $this->data(object: $value, walk: $walk, path: $path) ?? $value;
@@ -200,7 +200,7 @@ final readonly class AttributeSerializer
             }
 
             $at = PlainData::join($path, $name);
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
             $value = $data[$name];
 
             if (is_object($current[$name]) && is_array($value)) {

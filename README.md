@@ -6,6 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
+[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
 
 Serializes to JSON, XML, CSV and query strings, refusing what a format cannot hold instead of dropping it.
 
@@ -299,16 +300,19 @@ SER 3500–3599:
 | 3540 | ConfigurationException | Configuration | a container binding of the wrong type |
 | 3560 | UnsupportedInputException | Validation | a processor received the wrong type |
 
-Messages name formats, parameters, paths of keys and types — never
-values or payload text.
+Messages name formats, parameters, paths of keys, positions in a payload
+and types — never values, payload text or a parser's own words. Each
+named constructor states one rule and sets typed data that a handler
+reads instead of the message: `$format`, `$parameter`, `$path`,
+`$record`, `$payloadLine`, `$givenType`… (ADR-009).
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V460-COMPLIANCE](docs/quality/QD-V460-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.6.0 |
+| KaririCode Specification | 4.8.1 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SER 3500–3599 |
@@ -319,7 +323,8 @@ This revision declares KaririCode Specification 4.6.0, ARFA 1.3 level 1 and ASVS
 |---|---|
 | Tests | unit, integration and conformance suites; 100 % of lines covered |
 | Static analysis | PHPStan level max (strict and PHPUnit rules), Psalm error level 1 |
-| Mutation testing | MSI recorded in [QD-V460](docs/quality/QD-V460-COMPLIANCE.md) |
+| Mutation testing | MSI recorded in [QD-V480](docs/quality/QD-V480-COMPLIANCE.md) |
+| Instruction counts | the serialization lane within 1% of its baseline (§13.4) |
 | Complexity | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4, cognitive ≤ 15 |
 
 The gates run through KaririCode Devkit (`kcode`); see
@@ -328,7 +333,7 @@ The gates run through KaririCode Devkit (`kcode`); see
 
 ## Compatibility
 
-The 37 public types tagged `@api` are covered: within 3.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 37 public types tagged `@api` are covered: within 3.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 
@@ -343,6 +348,7 @@ composer check     # every gate: style, static analysis, complexity, tests, muta
 composer test      # the test suites
 composer mutation  # mutation testing
 composer security  # Composer audit and the secret scan
+composer perf-cachegrind  # the instructions of writing and reading a payload, where Valgrind is installed (ADR-009)
 composer sbom      # CycloneDX SBOM
 ```
 
@@ -350,7 +356,8 @@ composer sbom      # CycloneDX SBOM
 
 - [SPEC-001: KaririCode\Serializer 2.0 — The Engine](docs/spec/SPEC-001-serialization-engine.md)
 - [SPEC-002: KaririCode\Serializer 2.0 — Format Reference](docs/spec/SPEC-002-format-reference.md)
-- [Architecture decision records](docs/adr) (8)
+- [Architecture decision records](docs/adr) (9)
+- [QD-V480-COMPLIANCE: kariricode/serializer](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/serializer](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/serializer 2.0.0](docs/quality/QD-V433-COMPLIANCE.md)
 - [KaririCode\Serializer — Documentation](docs/README.md)

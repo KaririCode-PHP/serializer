@@ -85,7 +85,7 @@ final class SerializedProperties implements PropertyAttributeHandler
                 continue;
             }
 
-            /** @var mixed $value */
+            /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
             $value = $property->isInitialized($target) ? $property->getValue($target) : null;
 
             foreach ($attributes as $attribute) {

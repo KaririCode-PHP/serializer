@@ -187,3 +187,19 @@ singletons: `EncoderRegistry` (the four formats), `SerializerEngine`
 | 3523 | `PayloadMismatchException` | Validation |
 | 3540 | `ConfigurationException` | Configuration |
 | 3560 | `UnsupportedInputException` | Validation |
+
+Each named constructor states one rule (ADR-009). `InvalidFormatException`:
+`duplicateFormat`, `unknownFormat`, `emptyFormat`, `parameterNotAString`,
+`parameterNotABoolean`, `parameterNotAnInteger`, `parameterOutOfRange`,
+`csvCharacterInvalid`, `enclosureSameAsSeparator`, `lineBreakInvalid`,
+`xmlRootNotAName`, `jsonFlagsPartialOutput`. `MalformedPayloadException`:
+`queryNestsTooDeep`, `queryAppendsPastTheLastKey`, `csvEnclosureNeverClosed`,
+`csvEnclosureFollowedByText`, `csvHeaderRepeatsAName`, `csvRecordWidthDiffers`,
+`xmlDeclaresADocumentType`, `payloadEmpty`, `xmlNotWellFormed`,
+`jsonNotParsable`, `jsonRootNotAContainer`. `UnencodableDataException`: one per
+shape a format cannot hold, from `queryKeyAmbiguous` to `jsonNotUtf8`.
+`invalidParameter()`, `because()` and `cannotHold()`, which take a text, are
+deprecated until 4.0.0. Messages name formats, parameters, paths, positions
+and types, never values or a parser's own words; a handler reads the typed
+properties (`$format`, `$parameter`, `$path`, `$record`, `$payloadLine`,
+`$givenType`…).

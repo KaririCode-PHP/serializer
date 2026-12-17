@@ -60,7 +60,7 @@ final readonly class JsonEncoder implements Encoder
         $flags = $context->intParameter('flags', self::ENCODE_FLAGS);
 
         if (($flags & JSON_PARTIAL_OUTPUT_ON_ERROR) !== 0) {
-            throw InvalidFormatException::invalidParameter(format: $context->format, parameter: 'flags', expected: 'flags without JSON_PARTIAL_OUTPUT_ON_ERROR', given: 'JSON_PARTIAL_OUTPUT_ON_ERROR');
+            throw InvalidFormatException::jsonFlagsPartialOutput($context->format);
         }
 
         if ($context->boolParameter('pretty', false)) {
@@ -72,7 +72,7 @@ final readonly class JsonEncoder implements Encoder
         } catch (JsonException $error) {
             // The engine leaves only plain data within the depth limit, so
             // what json_encode() can still refuse is a string or key that is not UTF-8.
-            throw UnencodableDataException::cannotHold(format: $context->format, path: PlainData::firstInvalidUtf8($data) ?? '', what: 'a string or key that is not UTF-8', previous: $error);
+            throw UnencodableDataException::jsonNotUtf8(format: $context->format, path: PlainData::firstInvalidUtf8($data) ?? '', previous: $error);
         }
     }
 
@@ -82,15 +82,15 @@ final readonly class JsonEncoder implements Encoder
         $flags = $context->intParameter('flags', self::DECODE_FLAGS);
 
         try {
-            /** @var mixed $data */
+            /** @var mixed $data Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
             // json_decode() counts the values inside the deepest array as a
             // level of their own; 'depth' counts arrays, as json_encode() does.
             $data = json_decode(json: $payload, associative: true, depth: min(self::depth($context) + 1, 2_147_483_647), flags: $flags | JSON_THROW_ON_ERROR);
         } catch (JsonException $error) {
-            throw MalformedPayloadException::because(format: $context->format, reason: $error->getMessage(), previous: $error);
+            throw MalformedPayloadException::jsonNotParsable(format: $context->format, previous: $error);
         }
 
-        return is_array($data) ? $data : throw MalformedPayloadException::because(format: $context->format, reason: 'the root is not an object or an array');
+        return is_array($data) ? $data : throw MalformedPayloadException::jsonRootNotAContainer($context->format);
     }
 
     /**

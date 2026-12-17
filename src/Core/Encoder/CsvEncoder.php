@@ -71,7 +71,7 @@ final readonly class CsvEncoder implements Encoder
         foreach ($rows as $index => $row) {
             $fields = [];
 
-            /** @var mixed $field */
+            /** @var mixed $field Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
             foreach ($row as $key => $field) {
                 $fields[] = self::field(value: $field, path: ($index - $offset) . '.' . $key, context: $context, quoting: [$separator, $enclosure, $escapeFormulas]);
             }
@@ -101,7 +101,7 @@ final readonly class CsvEncoder implements Encoder
 
         return $separator !== $enclosure
             ? [$separator, $enclosure]
-            : throw InvalidFormatException::invalidParameter(format: $context->format, parameter: 'enclosure', expected: 'a character other than the separator', given: 'the separator');
+            : throw InvalidFormatException::enclosureSameAsSeparator($context->format);
     }
 
     private static function character(SerializationContext $context, string $name, string $default): string
@@ -110,7 +110,7 @@ final readonly class CsvEncoder implements Encoder
 
         return strlen($character) === 1 && $character !== "\r" && $character !== "\n"
             ? $character
-            : throw InvalidFormatException::invalidParameter(format: $context->format, parameter: $name, expected: 'one single-byte character other than a line break', given: strlen($character) . ' bytes');
+            : throw InvalidFormatException::csvCharacterInvalid(format: $context->format, parameter: $name);
     }
 
     private static function lineBreak(SerializationContext $context): string
@@ -119,7 +119,7 @@ final readonly class CsvEncoder implements Encoder
 
         return $lineBreak === "\r\n" || $lineBreak === "\n"
             ? $lineBreak
-            : throw InvalidFormatException::invalidParameter(format: $context->format, parameter: 'line_break', expected: 'CRLF or LF', given: 'another string');
+            : throw InvalidFormatException::lineBreakInvalid($context->format);
     }
 
     /**
@@ -130,15 +130,15 @@ final readonly class CsvEncoder implements Encoder
     private static function rows(array $data, bool $header, string $format): array
     {
         if (!array_is_list($data)) {
-            throw UnencodableDataException::cannotHold(format: $format, path: '', what: 'records keyed by name (CSV holds a list of records)');
+            throw UnencodableDataException::csvRecordsKeyedByName(format: $format, path: '');
         }
 
-        /** @var mixed $first */
+        /** @var mixed $first Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $first = $data[0] ?? [];
         $keys = is_array($first) ? array_keys($first) : [];
         $rows = $header && $data !== [] ? [$keys] : [];
 
-        /** @var mixed $record */
+        /** @var mixed $record Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         foreach ($data as $index => $record) {
             $rows[] = self::record(record: $record, keys: $keys, header: $header, where: [$format, (string) $index]);
         }
@@ -155,13 +155,13 @@ final readonly class CsvEncoder implements Encoder
     private static function record(mixed $record, array $keys, bool $header, array $where): array
     {
         if (!is_array($record)) {
-            throw UnencodableDataException::cannotHold(format: $where[0], path: $where[1], what: 'a record that is not an array');
+            throw UnencodableDataException::csvRecordNotAnArray(format: $where[0], path: $where[1]);
         }
 
         if (!$header) {
             return count($record) === count($keys)
                 ? array_values($record)
-                : throw UnencodableDataException::cannotHold(format: $where[0], path: $where[1], what: 'a record of another width than the first');
+                : throw UnencodableDataException::csvRecordOfAnotherWidth(format: $where[0], path: $where[1]);
         }
 
         $ordered = [];
@@ -169,12 +169,12 @@ final readonly class CsvEncoder implements Encoder
         foreach ($keys as $key) {
             $ordered += [$key => array_key_exists($key, $record)
                 ? $record[$key]
-                : throw UnencodableDataException::cannotHold(format: $where[0], path: $where[1] . '.' . $key, what: "a record without one of the first record's keys")];
+                : throw UnencodableDataException::csvRecordMissesAKey(format: $where[0], path: $where[1] . '.' . $key)];
         }
 
         return count($record) === count($keys)
             ? $ordered
-            : throw UnencodableDataException::cannotHold(format: $where[0], path: $where[1], what: "a record with keys the first record does not have");
+            : throw UnencodableDataException::csvRecordHasOtherKeys(format: $where[0], path: $where[1]);
     }
 
     /**
@@ -183,7 +183,7 @@ final readonly class CsvEncoder implements Encoder
     private static function field(mixed $value, string $path, SerializationContext $context, array $quoting): string
     {
         if (!is_scalar($value) && $value !== null) {
-            throw UnencodableDataException::cannotHold(format: $context->format, path: $path, what: 'a nested array (CSV fields hold scalars)');
+            throw UnencodableDataException::csvNestedArray(format: $context->format, path: $path);
         }
 
         [$separator, $enclosure, $escapeFormulas] = $quoting;
@@ -208,14 +208,14 @@ final readonly class CsvEncoder implements Encoder
         $names = array_shift($records) ?? [];
 
         if (count(array_unique($names)) !== count($names)) {
-            throw MalformedPayloadException::because(format: $format, reason: 'the header repeats a name');
+            throw MalformedPayloadException::csvHeaderRepeatsAName($format);
         }
 
         $rows = [];
 
         foreach ($records as $index => $record) {
             if (count($record) !== count($names)) {
-                throw MalformedPayloadException::because(format: $format, reason: 'record ' . ($index + 2) . ' has ' . count($record) . ' fields, the header ' . count($names));
+                throw MalformedPayloadException::csvRecordWidthDiffers(format: $format, record: $index + 2, fields: count($record), headerFields: count($names));
             }
 
             $rows[] = array_combine($names, $record);

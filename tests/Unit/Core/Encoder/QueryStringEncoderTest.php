@@ -160,7 +160,7 @@ final class QueryStringEncoderTest extends TestCase
         self::assertSame(['a' => ['b' => '1']], $engine->deserialize('a[b]=1', 'query_string', ['depth' => 2_147_483_647]));
 
         $this->expectException(InvalidFormatException::class);
-        $this->expectExceptionMessage('must be an integer from 1 to 2147483647, 2147483648 given.');
+        $this->expectExceptionMessage('must be an integer from 1 to 2147483647.');
 
         $engine->deserialize('a=1', 'query_string', ['depth' => 2_147_483_648]);
     }

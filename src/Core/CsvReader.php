@@ -112,7 +112,7 @@ final class CsvReader
             ++$this->position;
         }
 
-        throw $this->malformed('an enclosure is never closed');
+        throw MalformedPayloadException::csvEnclosureNeverClosed(format: $this->format, record: count($this->records) + 1);
     }
 
     /**
@@ -137,7 +137,7 @@ final class CsvReader
         }
 
         if ($next !== null && !$this->atLineBreak()) {
-            throw $this->malformed('a closing enclosure is followed by a character other than a separator or a line break');
+            throw MalformedPayloadException::csvEnclosureFollowedByText(format: $this->format, record: count($this->records) + 1);
         }
 
         $this->endRecord();
@@ -156,8 +156,4 @@ final class CsvReader
         return $character === "\r" || $character === "\n";
     }
 
-    private function malformed(string $reason): MalformedPayloadException
-    {
-        return MalformedPayloadException::because(format: $this->format, reason: 'in record ' . (count($this->records) + 1) . ", {$reason}");
-    }
 }

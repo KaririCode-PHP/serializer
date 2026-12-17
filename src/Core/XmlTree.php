@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Core;
 
-use DOMAttr;
 use DOMElement;
-use DOMNode;
 use DOMText;
 
 // ── Core: XmlTree ────────────────────────────────────────────────────
@@ -50,12 +48,10 @@ final class XmlTree
         $children = [];
         $text = '';
 
-        /** @var DOMAttr $attribute */
         foreach ($element->attributes as $attribute) {
             $attributes['@' . $attribute->nodeName] = $attribute->value;
         }
 
-        /** @var DOMNode $node */
         foreach ($element->childNodes as $node) {
             if ($node instanceof DOMElement) {
                 $children[] = [$node->nodeName, self::value($node)];
@@ -88,7 +84,7 @@ final class XmlTree
             if (!array_key_exists($name, $map)) {
                 $map[$name] = $value;
             } elseif ($lists[$name] ?? false) {
-                /** @var list<mixed> $list */
+                /** @var list<mixed> $list the analysers do not narrow a value from the flag kept for its key in another array (E-077) */
                 $list = $map[$name];
                 $map[$name] = [...$list, $value];
             } else {
