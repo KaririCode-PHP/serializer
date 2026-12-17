@@ -14,7 +14,8 @@ vulnerabilities. The fix timeline is agreed per report.
 
 | Version | Status |
 |---|---|
-| 2.0.0 | Supported once tagged; QD-V433 PASS (`docs/quality/QD-V433-COMPLIANCE.md`) |
+| 3.x | Supported |
+| < 3.0 | Not supported |
 | 1.1.0 and earlier | Not supported; deserialization sets any property a payload names, and text formats drop or rewrite values (see CHANGELOG, Fixed) |
 
 ## Threat Model
