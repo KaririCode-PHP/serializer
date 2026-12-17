@@ -2,13 +2,13 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Serializer\Tests\Unit\Encoder;
+namespace KaririCode\Serializer\Tests\Unit\Core\Encoder;
 
 use KaririCode\Serializer\Core\CsvReader;
 use KaririCode\Serializer\Core\FormatContext;
 use KaririCode\Serializer\Core\ScalarText;
 use KaririCode\Serializer\Core\SerializerEngine;
-use KaririCode\Serializer\Encoder\CsvEncoder;
+use KaririCode\Serializer\Core\Encoder\CsvEncoder;
 use KaririCode\Serializer\Exception\InvalidFormatException;
 use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\UnencodableDataException;

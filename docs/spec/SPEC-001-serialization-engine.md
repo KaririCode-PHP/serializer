@@ -21,14 +21,14 @@ src/
 ├── Configuration/  SerializerConfiguration
 ├── Contract/       Encoder, EncoderRegistry, SerializationContext
 ├── Core/           SerializerEngine, FormatContext, InMemoryEncoderRegistry, PlainData, ScalarText;
-│                   AttributeSerializer, SerializedProperties, PropertyType;
-│                   CsvReader, QueryStringParser, XmlBuilder, XmlTree (used by the encoders)
-├── Encoder/        JsonEncoder, XmlEncoder, CsvEncoder, QueryStringEncoder
+│   │               AttributeSerializer, SerializedProperties, PropertyType;
+│   │               CsvReader, QueryStringParser, XmlBuilder, XmlTree (used by the encoders)
+│   ├── Encoder/    JsonEncoder, XmlEncoder, CsvEncoder, QueryStringEncoder
+│   └── Result/     SerializationResult
 ├── Event/          SerializationStartedEvent, SerializationCompletedEvent, Operation
 ├── Exception/      SerializerCode, the marker SerializerException and seven final exceptions
 ├── Integration/    SerializationProcessor (Processor and Serializer), DeserializationProcessor (Processor)
-├── Provider/       SerializerServiceProvider (kariricode/contract ServiceProvider)
-└── Result/         SerializationResult
+└── Provider/       SerializerServiceProvider (kariricode/contract ServiceProvider)
 ```
 
 ```

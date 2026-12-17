@@ -328,7 +328,7 @@ The gates run through KaririCode Devkit (`kcode`); see
 
 ## Compatibility
 
-The 37 public types tagged `@api` are covered: within 2.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 37 public types tagged `@api` are covered: within 3.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.6 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
 
 ## Development
 

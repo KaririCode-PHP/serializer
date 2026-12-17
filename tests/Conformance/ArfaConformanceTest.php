@@ -87,7 +87,7 @@ final class ArfaConformanceTest extends TestCase
         'Configuration/SerializerConfiguration.php',
         'Core/FormatContext.php',
         'Event/SerializationCompletedEvent.php', 'Event/SerializationStartedEvent.php',
-        'Result/SerializationResult.php',
+        'Core/Result/SerializationResult.php',
     ];
 
     /** Where each kariricode/contract and kariricode/exception namespace may be imported (§31). */
@@ -492,7 +492,7 @@ final class ArfaConformanceTest extends TestCase
         $encoders = 0;
 
         foreach (self::sourceFiles() as $relative => $code) {
-            if (str_starts_with($relative, 'Encoder/')) {
+            if (str_starts_with($relative, 'Core/Encoder/')) {
                 ++$encoders;
                 $type = self::reflect($relative);
                 self::assertTrue($type->isFinal() && $type->isReadOnly(), $relative);

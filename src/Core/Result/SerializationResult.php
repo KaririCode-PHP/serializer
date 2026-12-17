@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Serializer\Result;
+namespace KaririCode\Serializer\Core\Result;
 
 // ── Result: SerializationResult ──────────────────────────────────────
 // The data and the payload of one call, with the format between them.

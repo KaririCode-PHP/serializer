@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Serializer\Encoder;
+namespace KaririCode\Serializer\Core\Encoder;
 
 use DOMDocument;
 use KaririCode\Serializer\Contract\Encoder;

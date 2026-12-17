@@ -2,14 +2,14 @@
 
 declare(strict_types=1);
 
-namespace KaririCode\Serializer\Tests\Unit\Encoder;
+namespace KaririCode\Serializer\Tests\Unit\Core\Encoder;
 
 use KaririCode\Serializer\Core\FormatContext;
 use KaririCode\Serializer\Core\ScalarText;
 use KaririCode\Serializer\Core\SerializerEngine;
 use KaririCode\Serializer\Core\XmlBuilder;
 use KaririCode\Serializer\Core\XmlTree;
-use KaririCode\Serializer\Encoder\XmlEncoder;
+use KaririCode\Serializer\Core\Encoder\XmlEncoder;
 use KaririCode\Serializer\Exception\InvalidFormatException;
 use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\UnencodableDataException;

@@ -60,7 +60,7 @@ in the QD-V433 record.
    `Exception\SerializerException` (ADR-004); `src` throws no SPL
    exception, and messages never quote values or payload text.
 8. Calls with three or more arguments name them (Spec V4.3.3 §30).
-9. A new built-in format gets an encoder in `Encoder/`, a registration
+9. A new built-in format gets an encoder in `Core/Encoder/`, a registration
    in `InMemoryEncoderRegistry::withDefaults()`, a section in SPEC-002
    and a suite with what it writes, reads, refuses and round-trips.
 
