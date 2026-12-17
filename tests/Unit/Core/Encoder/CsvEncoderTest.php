@@ -95,12 +95,12 @@ final class CsvEncoderTest extends TestCase
      */
     public static function invalidParameters(): iterable
     {
-        yield 'a separator of two bytes' => [['separator' => ';;'], 'The parameter "separator" of the format "csv" must be one single-byte character other than a line break, 2 bytes given.'];
-        yield 'an empty separator' => [['separator' => ''], 'The parameter "separator" of the format "csv" must be one single-byte character other than a line break, 0 bytes given.'];
-        yield 'a line feed as separator' => [['separator' => "\n"], 'The parameter "separator" of the format "csv" must be one single-byte character other than a line break, 1 bytes given.'];
-        yield 'a carriage return as enclosure' => [['enclosure' => "\r"], 'The parameter "enclosure" of the format "csv" must be one single-byte character other than a line break, 1 bytes given.'];
-        yield 'a multibyte enclosure' => [['enclosure' => '“'], 'The parameter "enclosure" of the format "csv" must be one single-byte character other than a line break, 3 bytes given.'];
-        yield 'the enclosure as separator' => [['separator' => '"'], 'The parameter "enclosure" of the format "csv" must be a character other than the separator, the separator given.'];
+        yield 'a separator of two bytes' => [['separator' => ';;'], 'The parameter "separator" of the format "csv" must be one single-byte character other than a line break.'];
+        yield 'an empty separator' => [['separator' => ''], 'The parameter "separator" of the format "csv" must be one single-byte character other than a line break.'];
+        yield 'a line feed as separator' => [['separator' => "\n"], 'The parameter "separator" of the format "csv" must be one single-byte character other than a line break.'];
+        yield 'a carriage return as enclosure' => [['enclosure' => "\r"], 'The parameter "enclosure" of the format "csv" must be one single-byte character other than a line break.'];
+        yield 'a multibyte enclosure' => [['enclosure' => '“'], 'The parameter "enclosure" of the format "csv" must be one single-byte character other than a line break.'];
+        yield 'the enclosure as separator' => [['separator' => '"'], 'The parameter "enclosure" of the format "csv" must be a character other than the separator.'];
         yield 'a separator that is not a string' => [['separator' => 44], 'The parameter "separator" of the format "csv" must be a string, int given.'];
         yield 'a header that is not a boolean' => [['header' => 'yes'], 'The parameter "header" of the format "csv" must be a boolean, string given.'];
     }

@@ -59,7 +59,7 @@ final class PlainData
      */
     public static function firstInvalidUtf8(array $data, string $path = ''): ?string
     {
-        /** @var mixed $item */
+        /** @var mixed $item Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         foreach ($data as $key => $item) {
             $at = self::join($path, $key);
 
@@ -95,12 +95,12 @@ final class PlainData
     private static function items(array $items, array $walk, string $path, int $level): array
     {
         if ($level > $walk[1]) {
-            throw UnencodableDataException::cannotHold(format: $walk[0], path: $path, what: "nesting deeper than the depth limit ({$walk[1]})");
+            throw UnencodableDataException::nestsTooDeep(format: $walk[0], path: $path, depth: $walk[1]);
         }
 
         $plain = [];
 
-        /** @var mixed $item */
+        /** @var mixed $item Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         foreach ($items as $key => $item) {
             $plain += [$key => self::value(value: $item, walk: $walk, path: self::join($path, $key), level: $level)];
         }
@@ -114,7 +114,7 @@ final class PlainData
     private static function value(mixed $value, array $walk, string $path, int $level): mixed
     {
         if (is_float($value) && !is_finite($value)) {
-            throw UnencodableDataException::cannotHold(format: $walk[0], path: $path, what: 'a float that is not finite');
+            throw UnencodableDataException::floatNotFinite(format: $walk[0], path: $path);
         }
 
         return match (true) {
@@ -122,7 +122,9 @@ final class PlainData
             is_array($value) => self::items(items: $value, walk: $walk, path: $path, level: $level + 1),
             $value instanceof BackedEnum => $value->value,
             $value instanceof SerializableData => self::serializable(object: $value, walk: $walk, path: $path, level: $level),
-            default => throw UnencodableDataException::cannotHold(format: $walk[0], path: $path, what: self::describe($value)),
+            $value instanceof UnitEnum => throw UnencodableDataException::enumCaseWithoutValue(format: $walk[0], path: $path, enum: $value::class),
+            is_object($value) => throw UnencodableDataException::objectNotPlain(format: $walk[0], path: $path, class: $value::class),
+            default => throw UnencodableDataException::typeNotEncodable(format: $walk[0], path: $path, givenType: get_debug_type($value)),
         };
     }
 
@@ -136,18 +138,10 @@ final class PlainData
         $id = spl_object_id($object);
 
         if (in_array(needle: $id, haystack: $walk[2], strict: true)) {
-            throw UnencodableDataException::cannotHold(format: $walk[0], path: $path, what: 'a reference cycle');
+            throw UnencodableDataException::referenceCycle(format: $walk[0], path: $path);
         }
 
         return self::items(items: get_object_vars($object), walk: [$walk[0], $walk[1], [...$walk[2], $id]], path: $path, level: $level + 1);
     }
 
-    private static function describe(mixed $value): string
-    {
-        return match (true) {
-            $value instanceof UnitEnum => 'the case ' . $value::class . '::' . $value->name . ', which has no value',
-            is_object($value) => 'an object of class ' . $value::class . ' (convert it to an array or implement SerializableData)',
-            default => 'a ' . get_debug_type($value),
-        };
-    }
 }

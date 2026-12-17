@@ -1,0 +1,14 @@
+{
+    "schema_version": "1.0",
+    "php_version": "8.4.28",
+    "lanes": {
+        "serializer-serialize/jit": {
+            "instructions": 133778683,
+            "ratio": null
+        },
+        "serializer-serialize/opcache": {
+            "instructions": 168308198,
+            "ratio": null
+        }
+    }
+}

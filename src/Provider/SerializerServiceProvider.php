@@ -78,7 +78,7 @@ final readonly class SerializerServiceProvider implements ServiceProvider
      */
     private static function service(BindableContainer $container, string $id): object
     {
-        /** @var mixed $service */
+        /** @var mixed $service Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $service = $container->get($id);
 
         return $service instanceof $id ? $service : throw ConfigurationException::invalidBinding(id: $id, type: get_debug_type($service));

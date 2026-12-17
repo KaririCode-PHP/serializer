@@ -72,7 +72,7 @@ final class QueryStringParser
         // The name is the first level, each bracket pair one more.
         return count($names) < $depth
             ? [$match[1], $names]
-            : throw MalformedPayloadException::because(format: $format, reason: "a name nests deeper than the depth limit ({$depth})");
+            : throw MalformedPayloadException::queryNestsTooDeep(format: $format, depth: $depth);
     }
 
     /**
@@ -97,7 +97,7 @@ final class QueryStringParser
         }
 
         if (array_key_exists(PHP_INT_MAX, $array)) {
-            throw MalformedPayloadException::because(format: $format, reason: 'a name appends past the largest integer key');
+            throw MalformedPayloadException::queryAppendsPastTheLastKey($format);
         }
 
         $array[] = self::nest(current: null, segments: $segments, value: $value, format: $format);

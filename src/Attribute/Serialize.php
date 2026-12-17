@@ -58,7 +58,6 @@ final readonly class Serialize
 
         $list = [];
 
-        /** @var mixed $group */
         foreach ($groups as $key => $group) {
             if ($key !== count($list) || !is_string($group) || $group === '') {
                 throw InvalidAttributeException::invalidGroups();

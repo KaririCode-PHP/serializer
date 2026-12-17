@@ -120,7 +120,7 @@ final class SerializerEngineTest extends TestCase
         yield 'an object' => [['when' => new DateTimeImmutable('2026-11-28')], 'an object of class DateTimeImmutable (convert it to an array or implement SerializableData) at "when"'];
         yield 'a plain object' => [['o' => ['p' => new stdClass()]], 'an object of class stdClass (convert it to an array or implement SerializableData) at "o.p"'];
         yield 'a closure' => [['f' => static fn(): int => 1], 'an object of class Closure (convert it to an array or implement SerializableData) at "f"'];
-        yield 'a pure enum case' => [['suit' => Suit::Hearts], 'the case ' . Suit::class . '::Hearts, which has no value at "suit"'];
+        yield 'a pure enum case' => [['suit' => Suit::Hearts], 'a case of ' . Suit::class . ', which has no value at "suit"'];
         yield 'infinity' => [['x' => INF], 'a float that is not finite at "x"'];
         yield 'not a number' => [['list' => [1, NAN]], 'a float that is not finite at "list.1"'];
         yield 'a cycle' => [['chain' => self::chain(cyclic: true)], 'a reference cycle at "chain.next.next"'];
@@ -197,7 +197,7 @@ final class SerializerEngineTest extends TestCase
     public function theDepthIsCheckedBeforeTheData(): void
     {
         $this->expectException(InvalidFormatException::class);
-        $this->expectExceptionMessage('[SER_3504] The parameter "depth" of the format "xml" must be an integer from 1 to 2147483647, 0 given.');
+        $this->expectExceptionMessage('[SER_3504] The parameter "depth" of the format "xml" must be an integer from 1 to 2147483647.');
 
         (new SerializerEngine())->serialize([], 'xml', ['depth' => 0]);
     }

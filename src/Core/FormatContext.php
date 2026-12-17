@@ -57,38 +57,33 @@ final readonly class FormatContext implements SerializationContext
     #[\Override]
     public function stringParameter(string $name, string $default): string
     {
-        /** @var mixed $value */
+        /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $value = $this->parameter($name, $default);
 
-        return is_string($value) ? $value : throw $this->invalid(name: $name, expected: 'a string', given: get_debug_type($value));
+        return is_string($value) ? $value : throw InvalidFormatException::parameterNotAString(format: $this->format, parameter: $name, givenType: get_debug_type($value));
     }
 
     #[\Override]
     public function boolParameter(string $name, bool $default): bool
     {
-        /** @var mixed $value */
+        /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         $value = $this->parameter($name, $default);
 
-        return is_bool($value) ? $value : throw $this->invalid(name: $name, expected: 'a boolean', given: get_debug_type($value));
+        return is_bool($value) ? $value : throw InvalidFormatException::parameterNotABoolean(format: $this->format, parameter: $name, givenType: get_debug_type($value));
     }
 
     #[\Override]
     public function intParameter(string $name, int $default, int $minimum = PHP_INT_MIN, int $maximum = PHP_INT_MAX): int
     {
-        /** @var mixed $value */
         $value = $this->parameter($name, $default);
 
         if (!is_int($value)) {
-            throw $this->invalid(name: $name, expected: 'an integer', given: get_debug_type($value));
+            throw InvalidFormatException::parameterNotAnInteger(format: $this->format, parameter: $name, givenType: get_debug_type($value));
         }
 
         return $value >= $minimum && $value <= $maximum
             ? $value
-            : throw $this->invalid(name: $name, expected: "an integer from {$minimum} to {$maximum}", given: (string) $value);
+            : throw InvalidFormatException::parameterOutOfRange(format: $this->format, parameter: $name, minimum: $minimum, maximum: $maximum);
     }
 
-    private function invalid(string $name, string $expected, string $given): InvalidFormatException
-    {
-        return InvalidFormatException::invalidParameter(format: $this->format, parameter: $name, expected: $expected, given: $given);
-    }
 }

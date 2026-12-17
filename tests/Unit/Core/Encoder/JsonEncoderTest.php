@@ -78,26 +78,34 @@ final class JsonEncoderTest extends TestCase
     }
 
     /**
-     * @return iterable<string, array{string, string}>
+     * @return iterable<string, array{string, string, string|null}>
      */
     public static function malformed(): iterable
     {
-        yield 'a syntax error' => ['{"a":', 'Syntax error'];
-        yield 'an empty payload' => ['', 'Syntax error'];
-        yield 'a number at the root' => ['42', 'the root is not an object or an array'];
-        yield 'a string at the root' => ['"x"', 'the root is not an object or an array'];
-        yield 'null at the root' => ['null', 'the root is not an object or an array'];
-        yield 'nesting past the depth' => ['[[[1]]]', 'Maximum stack depth exceeded'];
+        $unparsable = 'it is not valid JSON (the previous exception says why)';
+
+        yield 'a syntax error' => ['{"a":', $unparsable, 'Syntax error'];
+        yield 'an empty payload' => ['', $unparsable, 'Syntax error'];
+        yield 'a number at the root' => ['42', 'the root is not an object or an array', null];
+        yield 'a string at the root' => ['"x"', 'the root is not an object or an array', null];
+        yield 'null at the root' => ['null', 'the root is not an object or an array', null];
+        yield 'nesting past the depth' => ['[[[1]]]', $unparsable, 'Maximum stack depth exceeded'];
     }
 
+    /**
+     * The parser's own words stay in the previous exception, out of the message (E-047).
+     */
     #[Test]
     #[DataProvider('malformed')]
-    public function malformedJsonIsRefused(string $json, string $reason): void
+    public function malformedJsonIsRefused(string $json, string $reason, ?string $parser): void
     {
-        $this->expectException(MalformedPayloadException::class);
-        $this->expectExceptionMessage("[SER_3522] The \"json\" payload is malformed: {$reason}.");
-
-        self::engine()->deserialize($json, 'json', ['depth' => 2]);
+        try {
+            self::engine()->deserialize($json, 'json', ['depth' => 2]);
+            self::fail('A malformed payload was accepted.');
+        } catch (MalformedPayloadException $malformed) {
+            self::assertSame("[SER_3522] The \"json\" payload is malformed: {$reason}.", $malformed->getMessage());
+            self::assertSame($parser, $malformed->getPrevious()?->getMessage());
+        }
     }
 
     #[Test]
@@ -142,7 +150,7 @@ final class JsonEncoderTest extends TestCase
     public function partialOutputIsRefused(): void
     {
         $this->expectException(InvalidFormatException::class);
-        $this->expectExceptionMessage('[SER_3504] The parameter "flags" of the format "json" must be flags without JSON_PARTIAL_OUTPUT_ON_ERROR, JSON_PARTIAL_OUTPUT_ON_ERROR given.');
+        $this->expectExceptionMessage('[SER_3504] The parameter "flags" of the format "json" must be flags without JSON_PARTIAL_OUTPUT_ON_ERROR.');
 
         self::engine()->serialize(['a' => 1], 'json', ['flags' => JSON_PARTIAL_OUTPUT_ON_ERROR | JSON_UNESCAPED_UNICODE]);
     }
@@ -174,10 +182,12 @@ final class JsonEncoderTest extends TestCase
         $engine = self::engine();
         self::assertCount(1, $engine->deserialize(str_repeat('[', 512) . str_repeat(']', 512), 'json'));
 
-        $this->expectException(MalformedPayloadException::class);
-        $this->expectExceptionMessage('Maximum stack depth exceeded');
-
-        $engine->deserialize(str_repeat('[', 513) . str_repeat(']', 513), 'json');
+        try {
+            $engine->deserialize(str_repeat('[', 513) . str_repeat(']', 513), 'json');
+            self::fail('JSON nested past 512 levels was read.');
+        } catch (MalformedPayloadException $malformed) {
+            self::assertSame('Maximum stack depth exceeded', $malformed->getPrevious()?->getMessage());
+        }
     }
 
     #[Test]

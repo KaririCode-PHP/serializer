@@ -118,7 +118,7 @@ final class XmlEncoderTest extends TestCase
     public function theRootIsAnXmlName(string $root): void
     {
         $this->expectException(InvalidFormatException::class);
-        $this->expectExceptionMessage('[SER_3504] The parameter "root" of the format "xml" must be an XML name, another string given.');
+        $this->expectExceptionMessage('[SER_3504] The parameter "root" of the format "xml" must be an XML name.');
 
         self::engine()->serialize([], 'xml', ['root' => $root]);
     }

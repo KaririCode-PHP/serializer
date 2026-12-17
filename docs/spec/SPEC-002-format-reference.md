@@ -33,7 +33,7 @@ Format `json`, RFC 8259.
 |---|---|
 | maps as objects, lists as arrays, `[]` for an empty array | objects as maps, arrays as lists; integers past PHP's range as strings |
 | a string or key that is not UTF-8: refused with its path | a root that is not an object or an array: malformed |
-| | a syntax error or nesting past `depth`: malformed, with PHP's reason ("Syntax error", "Maximum stack depth exceeded") |
+| | a syntax error or nesting past `depth`: malformed; PHP's reason ("Syntax error", "Maximum stack depth exceeded") is in the previous exception, a `JsonException` |
 
 Repeated keys keep the last value; `{}` and `[]` both read as `[]`.
 

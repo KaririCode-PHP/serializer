@@ -70,12 +70,12 @@ final readonly class QueryStringEncoder implements Encoder
     {
         $pairs = [];
 
-        /** @var mixed $value */
+        /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
         foreach ($data as $key => $value) {
             $at = PlainData::join($path, $key);
 
             if (is_string($key) && ($key === '' || strpbrk($key, '[]') !== false)) {
-                throw UnencodableDataException::cannotHold(format: $format, path: $at, what: 'a key that is empty or holds a bracket (it would read back as nesting)');
+                throw UnencodableDataException::queryKeyAmbiguous(format: $format, path: $at);
             }
 
             $full = $name === '' ? rawurlencode((string) $key) : $name . '%5B' . rawurlencode((string) $key) . '%5D';
@@ -97,6 +97,6 @@ final readonly class QueryStringEncoder implements Encoder
 
         return $value !== []
             ? self::pairs(data: $value, name: $name, path: $path, format: $format)
-            : throw UnencodableDataException::cannotHold(format: $format, path: $path, what: 'an empty array (a query string cannot hold one)');
+            : throw UnencodableDataException::queryEmptyArray(format: $format, path: $path);
     }
 }
