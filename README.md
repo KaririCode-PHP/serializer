@@ -259,7 +259,7 @@ The completed event holds the data and the payload: log the format and
 
 ```php
 // illustrative — needs kariricode/processor-pipeline and your container
-use KaririCode\ProcessorPipeline\Pipeline\Pipeline;
+use KaririCode\ProcessorPipeline\Core\Pipeline\Pipeline;
 
 // kariricode/processor-pipeline 2, or anything that takes a contract Processor
 $read = new Pipeline([new DeserializationProcessor($engine, 'json'), $sanitize, $validate]);
