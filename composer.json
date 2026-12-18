@@ -98,7 +98,10 @@
                 "level": 2
             },
             "spec": "4.8.1",
-            "error-code-range": "SER 3500–3599"
+            "error-code-range": "SER 3500–3599",
+            "providers": [
+                "KaririCode\\Serializer\\Provider\\SerializerServiceProvider"
+            ]
         },
         "branch-alias": {
             "dev-main": "3.x-dev"
