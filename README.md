@@ -279,6 +279,13 @@ In a processor-pipeline, a stage that throws reaches the caller as
 `AttributeSerializer` (bind a `PropertyInspector` and a
 `PropertyChangeApplier` for it).
 
+kariricode/framework 6.1 boots `SerializerServiceProvider` without being told: the
+package declares it under `extra.kariricode.providers` of its
+composer.json, and `PackageManifest` reads it from the installed
+packages. An application that needs another configuration passes its own
+instance to `PackageManifest::providers()`, which takes the place of the
+declared one.
+
 ## Limits
 
 - Only plain data is serialized: objects must be converted first, and data a format cannot hold is refused rather than dropped ([ADR-002](docs/adr/ADR-002-plain-data-or-a-refusal.md)).
