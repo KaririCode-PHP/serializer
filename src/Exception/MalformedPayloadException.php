@@ -28,7 +28,7 @@ use Throwable;
  *
  * Example:
  *
- *     throw MalformedPayloadException::because(format: 'csv', reason: 'record 3 has 4 fields, the header 3');
+ *     throw MalformedPayloadException::csvRecordWidthDiffers(format: 'csv', record: 3, fields: 4, headerFields: 3);
  *
  * References: ADR-004; ADR-005; ADR-008; SPEC-002.
  *
