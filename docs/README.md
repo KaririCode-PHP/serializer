@@ -39,6 +39,6 @@ kariricode/contract container ─► SerializerServiceProvider: registry, engine
 | [ADR-010](adr/ADR-010-strict-json-and-one-canonical-text.md) | Strict JSON, and one canonical text per JSON value (RFC 8785) |
 | [SPEC-001](spec/SPEC-001-serialization-engine.md) | The engine: registry, context, plain data, results, events, attributes, integrations |
 | [SPEC-002](spec/SPEC-002-format-reference.md) | The four formats; strict JSON and canonical text |
-| [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 3.1.0 against Specification 4.8.1 |
+| [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 3.3.0 against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results of 3.0.0 against Specification 4.6 |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

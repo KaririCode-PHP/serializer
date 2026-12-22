@@ -6,6 +6,11 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-22
+
+Strict JSON, and one canonical text per JSON value (ADR-010). Nothing
+changes for a caller of 3.2.
+
 ### Added
 
 - `StrictJsonReader::read()` reads one JSON text and refuses what
@@ -14,11 +19,23 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   new value, so `{}` and `[]` stay apart (ADR-010).
 - `CanonicalJson::of()` writes the one text RFC 8785 gives a JSON value, for
   digests and signatures that any other implementation can check (ADR-010).
-- Parameter `strict` of the `json` format, on reading; false unless set, so
-  nothing changes for a 3.2 caller.
+- Parameter `strict` of the `json` format, on reading; false unless set.
 - `MalformedPayloadException::jsonRepeatsAName()` and
   `jsonNumberWouldChange()`, with the byte in `$offset`, and
   `UnencodableDataException::canonicalIntegerInexact()`.
+
+### Changed
+
+- The example of `MalformedPayloadException` throws the named constructor of
+  a rule, no longer `because()`, which is deprecated.
+
+## [3.2.1] - 2026-12-20
+
+### Changed
+
+- SECURITY.md: private vulnerability reports go to security@kariricode.org,
+  and a "Policy boundaries" section states what the policy covers.
+  Documentation only; no runtime changes.
 
 ## [3.2.0] - 2026-12-18
 

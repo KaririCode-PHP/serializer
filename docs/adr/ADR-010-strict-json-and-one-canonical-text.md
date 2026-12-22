@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — for the next minor release
+Accepted — V3.3.0
 
 ## Date
 
