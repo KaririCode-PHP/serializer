@@ -22,13 +22,15 @@ src/
 ├── Contract/       Encoder, EncoderRegistry, SerializationContext
 ├── Core/           SerializerEngine, FormatContext, InMemoryEncoderRegistry, PlainData, ScalarText;
 │   │               AttributeSerializer, SerializedProperties, PropertyType;
-│   │               CsvReader, QueryStringParser, XmlBuilder, XmlTree (used by the encoders)
+│   │               CsvReader, QueryStringParser, XmlBuilder, XmlTree (used by the encoders);
+│   │               StrictJsonReader, CanonicalJson, CanonicalNumber (JSON values, SPEC-002 §5)
 │   ├── Encoder/    JsonEncoder, XmlEncoder, CsvEncoder, QueryStringEncoder
 │   └── Result/     SerializationResult
 ├── Event/          SerializationStartedEvent, SerializationCompletedEvent, Operation
 ├── Exception/      SerializerCode, the marker SerializerException and seven final exceptions
 ├── Integration/    SerializationProcessor (Processor and Serializer), DeserializationProcessor (Processor)
-└── Provider/       SerializerServiceProvider (kariricode/contract ServiceProvider)
+├── Provider/       SerializerServiceProvider (kariricode/contract ServiceProvider)
+└── ValueObject/    JsonObject
 ```
 
 ```
@@ -196,10 +198,11 @@ Each named constructor states one rule (ADR-009). `InvalidFormatException`:
 `queryNestsTooDeep`, `queryAppendsPastTheLastKey`, `csvEnclosureNeverClosed`,
 `csvEnclosureFollowedByText`, `csvHeaderRepeatsAName`, `csvRecordWidthDiffers`,
 `xmlDeclaresADocumentType`, `payloadEmpty`, `xmlNotWellFormed`,
-`jsonNotParsable`, `jsonRootNotAContainer`. `UnencodableDataException`: one per
-shape a format cannot hold, from `queryKeyAmbiguous` to `jsonNotUtf8`.
+`jsonNotParsable`, `jsonRootNotAContainer`, `jsonRepeatsAName`,
+`jsonNumberWouldChange`. `UnencodableDataException`: one per shape a format
+cannot hold, from `queryKeyAmbiguous` to `canonicalIntegerInexact`.
 `invalidParameter()`, `because()` and `cannotHold()`, which take a text, are
 deprecated until 4.0.0. Messages name formats, parameters, paths, positions
 and types, never values or a parser's own words; a handler reads the typed
 properties (`$format`, `$parameter`, `$path`, `$record`, `$payloadLine`,
-`$givenType`…).
+`$offset`, `$givenType`…).

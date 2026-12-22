@@ -31,7 +31,7 @@ use Throwable;
  *
  *     throw UnencodableDataException::cannotHold(format: 'csv', path: 'orders.0.items', what: 'a nested array');
  *
- * References: ADR-002; ADR-004; SPEC-002.
+ * References: ADR-002; ADR-004; ADR-010; SPEC-002.
  *
  * @api
  */
@@ -231,6 +231,15 @@ final class UnencodableDataException extends ValidationBase implements Serialize
     public static function jsonNotUtf8(string $format, string $path, ?Throwable $previous = null): self
     {
         $unencodable = new self(errorCode: SerializerCode::UnencodableData, message: 'The format ' . self::quote($format) . ' cannot hold ' . 'a string or key that is not UTF-8 at ' . self::where($path) . '.', previous: $previous);
+        $unencodable->format = $format;
+        $unencodable->path = $path;
+
+        return $unencodable;
+    }
+
+    public static function canonicalIntegerInexact(string $format, string $path): self
+    {
+        $unencodable = new self(errorCode: SerializerCode::UnencodableData, message: 'The format ' . self::quote($format) . ' cannot hold ' . 'an integer whose digits a double does not keep (write it as a string) at ' . self::where($path) . '.');
         $unencodable->format = $format;
         $unencodable->path = $path;
 

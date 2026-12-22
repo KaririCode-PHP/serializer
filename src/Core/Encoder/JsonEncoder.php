@@ -8,6 +8,7 @@ use JsonException;
 use KaririCode\Serializer\Contract\Encoder;
 use KaririCode\Serializer\Contract\SerializationContext;
 use KaririCode\Serializer\Core\PlainData;
+use KaririCode\Serializer\Core\StrictJsonReader;
 use KaririCode\Serializer\Exception\InvalidFormatException;
 use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
@@ -21,7 +22,9 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  * arrays. Writing keeps Unicode and slashes unescaped and 1.0 as 1.0 by
  * default; 'pretty' indents. Reading turns integers beyond PHP's range
  * into strings instead of floats, so no digit is lost, and refuses a
- * root that is not an object or an array. A string or key that is not
+ * root that is not an object or an array; with 'strict' it also refuses
+ * an object that repeats a name and a number that PHP would change, and
+ * reads the rest as it does without it. A string or key that is not
  * UTF-8 is refused with its path.
  *
  * Preconditions: 'flags' (int) replaces the default flags of the
@@ -37,8 +40,9 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *
  *     $engine->serialize(['name' => 'José', 'total' => 1.0], 'json')->payload; // {"name":"José","total":1.0}
  *     $engine->deserialize('{"order":12345678901234567890}', 'json');          // ['order' => '12345678901234567890']
+ *     $engine->deserialize('{"a":1,"a":2}', 'json', ['strict' => true]);       // throws MalformedPayloadException
  *
- * References: RFC 8259; ADR-002; SPEC-002 §1.
+ * References: RFC 8259; ADR-002; ADR-010; SPEC-002 §1.
  *
  * @api
  */
@@ -80,6 +84,10 @@ final readonly class JsonEncoder implements Encoder
     public function decode(string $payload, SerializationContext $context): array
     {
         $flags = $context->intParameter('flags', self::DECODE_FLAGS);
+
+        if ($context->boolParameter('strict', false)) {
+            StrictJsonReader::read(json: $payload, depth: self::depth($context), format: $context->format);
+        }
 
         try {
             /** @var mixed $data Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */

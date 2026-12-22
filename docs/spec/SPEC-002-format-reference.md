@@ -28,6 +28,7 @@ Format `json`, RFC 8259.
 | `pretty` | bool | false | adds JSON_PRETTY_PRINT on writing |
 | `flags` | int | writing: JSON_UNESCAPED_UNICODE \| JSON_UNESCAPED_SLASHES \| JSON_PRESERVE_ZERO_FRACTION; reading: JSON_BIGINT_AS_STRING | replaces the default flags; JSON_THROW_ON_ERROR is always added; JSON_PARTIAL_OUTPUT_ON_ERROR is refused on writing |
 | `depth` | int 1–2147483647 | 512 | arrays nested, the root being level 1, on both sides |
+| `strict` | bool | false | on reading, refuses what PHP would change (§5) |
 
 | Writing | Reading |
 |---|---|
@@ -35,7 +36,8 @@ Format `json`, RFC 8259.
 | a string or key that is not UTF-8: refused with its path | a root that is not an object or an array: malformed |
 | | a syntax error or nesting past `depth`: malformed; PHP's reason ("Syntax error", "Maximum stack depth exceeded") is in the previous exception, a `JsonException` |
 
-Repeated keys keep the last value; `{}` and `[]` both read as `[]`.
+Repeated keys keep the last value unless `strict` is set; `{}` and `[]` both
+read as `[]`.
 
 ## 2. XML
 
@@ -152,3 +154,45 @@ in order. Values are strings; numeric names become integer keys.
 |---|---|
 | a name nested past `depth` | "a name nests deeper than the depth limit (N)" |
 | `name[]` after the largest integer key | "a name appends past the largest integer key" |
+
+## 5. Strict JSON and Canonical Text
+
+Not formats of the engine, which works on arrays: static functions over JSON
+values (ADR-010). An object is a `ValueObject\JsonObject`, whose public
+`$members` holds the values by name; an array is a list.
+
+`Core\StrictJsonReader::read(string $json, int $depth = 512, string $format = 'json')`
+returns a `JsonObject`, a list, a string, an int, a float, a bool or null. Any
+value may be the root.
+
+| Text | Read as |
+|---|---|
+| valid JSON (RFC 8259) in UTF-8 | its value, whole |
+| an integer in PHP's range | an int; `-0` is 0 |
+| a larger integer whose digits a float keeps (`100000000000000000000`) | that float |
+| a number with a fraction or an exponent | the nearest float; `-0.0` stays minus zero |
+| anything PHP does not parse, or nesting past `depth` | malformed, with PHP's reason in the previous exception |
+| an object that repeats a name, compared after its escapes | malformed: "an object repeats a name (at byte N)" |
+| any other integer (`12345678901234567890`); a number that would become INF; a number other than zero that would become 0 | malformed: "a number would change when PHP reads it (at byte N)" |
+
+N counts from 0 and is also in `$offset`.
+
+`Core\CanonicalJson::of($value, int $depth = 512)` returns the text that RFC 8785
+gives a value:
+
+| Value | Text |
+|---|---|
+| `JsonObject`, or an array that is not a list | an object, names sorted by their UTF-16 units at every level |
+| a list, an empty array | an array, in its order |
+| string | UTF-8 as it is; `"`, `\` and U+0000–U+001F escaped, the short escape where there is one, else `\u00xx` in lower case |
+| int whose digits a double keeps: every one up to 2^53 either way, and some past it (9007199254740994) | decimal |
+| finite float | as ECMAScript writes it: `1` for 1.0, `0` for −0.0, in full from 1e-6 to below 1e21, with an exponent outside (`1e+21`, `1e-7`) |
+| bool, null | `true`, `false`, `null` |
+| any other int (9007199254740993), INF, NAN, text that is not UTF-8, any other object or type, nesting past `depth` | refused (SER_3521) with its path, under the name `canonical_json` |
+
+| ID | Invariant |
+|---|---|
+| J-1 | The reader accepts nothing that `json_decode()` refuses, and reads what it accepts to the same values. |
+| J-2 | Two texts of one JSON value have one canonical text; `{}` and `[]` have different ones. |
+| J-3 | A canonical text, whichever implementation of RFC 8785 wrote it, is read and written again as itself. |
+| J-4 | No ini setting and no locale changes the text. |

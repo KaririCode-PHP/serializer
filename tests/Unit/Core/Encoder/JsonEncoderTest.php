@@ -200,6 +200,46 @@ final class JsonEncoderTest extends TestCase
         self::assertSame('[[1]]', $engine->serialize([[1]], 'json', ['depth' => 2_147_483_647])->payload);
     }
 
+    /**
+     * @return iterable<string, array{string, string}>
+     */
+    public static function refusedWhenStrict(): iterable
+    {
+        yield 'a repeated name' => ['{"a":1,"a":2}', 'an object repeats a name (at byte 7)'];
+        yield 'an integer past PHP\'s range' => ['{"order":12345678901234567890}', 'a number would change when PHP reads it (at byte 9)'];
+        yield 'a syntax error' => ['{"a":', 'it is not valid JSON (the previous exception says why)'];
+        yield 'a scalar at the root' => ['42', 'the root is not an object or an array'];
+        yield 'nesting past the depth' => ['[[[1]]]', 'it is not valid JSON (the previous exception says why)'];
+    }
+
+    #[Test]
+    #[DataProvider('refusedWhenStrict')]
+    public function strictReadingRefusesWhatPhpWouldChange(string $json, string $rule): void
+    {
+        $this->expectException(MalformedPayloadException::class);
+        $this->expectExceptionMessage("[SER_3522] The \"json\" payload is malformed: {$rule}.");
+
+        self::engine()->deserialize($json, 'json', ['strict' => true, 'depth' => 2]);
+    }
+
+    #[Test]
+    public function strictReadingReturnsTheSameArrays(): void
+    {
+        $json = '{"id":7,"tags":["a","b"],"total":1.0,"empty":{},"none":null}';
+
+        self::assertSame(self::engine()->deserialize($json, 'json'), self::engine()->deserialize($json, 'json', ['strict' => true]));
+        self::assertSame(['a' => 2], self::engine()->deserialize('{"a":1,"a":2}', 'json', ['strict' => false]));
+    }
+
+    #[Test]
+    public function strictIsABoolean(): void
+    {
+        $this->expectException(InvalidFormatException::class);
+        $this->expectExceptionMessage('[SER_3504] The parameter "strict" of the format "json" must be a boolean, int given.');
+
+        self::engine()->deserialize('{}', 'json', ['strict' => 1]);
+    }
+
     #[Test]
     public function theEncoderIsUsableOnItsOwn(): void
     {

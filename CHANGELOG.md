@@ -4,6 +4,22 @@ All notable changes to `kariricode/serializer` are documented here. The
 format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/)
 and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- `StrictJsonReader::read()` reads one JSON text and refuses what
+  `json_decode()` changes in silence: an object that repeats a name, and a
+  number that is not the one written. Objects come back as `JsonObject`, a
+  new value, so `{}` and `[]` stay apart (ADR-010).
+- `CanonicalJson::of()` writes the one text RFC 8785 gives a JSON value, for
+  digests and signatures that any other implementation can check (ADR-010).
+- Parameter `strict` of the `json` format, on reading; false unless set, so
+  nothing changes for a 3.2 caller.
+- `MalformedPayloadException::jsonRepeatsAName()` and
+  `jsonNumberWouldChange()`, with the byte in `$offset`, and
+  `UnencodableDataException::canonicalIntegerInexact()`.
+
 ## [3.2.0] - 2026-12-18
 
 ### Added

@@ -14,11 +14,13 @@ use Throwable;
 
 /**
  * Reports a payload that cannot be read as its format: JSON with a
- * syntax error or a root that is not an object or an array, XML that is
- * not well-formed or declares a document type, CSV with an unterminated
- * field, a repeated header name or a record of another width, a query
- * string key nested too deeply. The message names the rule and, where
- * known, the line or record; it never quotes the payload.
+ * syntax error or a root that is not an object or an array, JSON read
+ * strictly that repeats a name or holds a number PHP would change, XML
+ * that is not well-formed or declares a document type, CSV with an
+ * unterminated field, a repeated header name or a record of another
+ * width, a query string key nested too deeply. The message names the
+ * rule and, where known, the line, record or byte; it never quotes the
+ * payload.
  *
  * Preconditions: built only through the named constructor.
  *
@@ -30,7 +32,7 @@ use Throwable;
  *
  *     throw MalformedPayloadException::csvRecordWidthDiffers(format: 'csv', record: 3, fields: 4, headerFields: 3);
  *
- * References: ADR-004; ADR-005; ADR-008; SPEC-002.
+ * References: ADR-004; ADR-005; ADR-008; ADR-010; SPEC-002.
  *
  * @api
  */
@@ -53,6 +55,9 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     /** The nesting limit a query-string name goes past. */
     public private(set) ?int $depth = null;
+
+    /** The byte of the JSON text, counting from 0, where the name or the number starts. */
+    public private(set) ?int $offset = null;
 
     /**
      * @deprecated 3.1.0 Private in 4.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-009).
@@ -146,6 +151,24 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
     {
         $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload is malformed: it is not valid JSON (the previous exception says why).', previous: $previous);
         $malformed->format = $format;
+
+        return $malformed;
+    }
+
+    public static function jsonRepeatsAName(string $format, int $offset): self
+    {
+        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: an object repeats a name (at byte {$offset}).");
+        $malformed->format = $format;
+        $malformed->offset = $offset;
+
+        return $malformed;
+    }
+
+    public static function jsonNumberWouldChange(string $format, int $offset): self
+    {
+        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: a number would change when PHP reads it (at byte {$offset}).");
+        $malformed->format = $format;
+        $malformed->offset = $offset;
 
         return $malformed;
     }
