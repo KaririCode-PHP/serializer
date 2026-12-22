@@ -81,13 +81,14 @@ final class ArfaConformanceTest extends TestCase
     /** The eight gates of Spec V4.3.3 §29.1. */
     private const array QUALITY_GATES = ['test', 'test-conformance', 'phpstan', 'psalm', 'cs-check', 'complexity', 'mutation', 'security'];
 
-    /** Values: the result, the events, the settings, the attribute and the format context. */
+    /** Values: the result, the events, the settings, the attribute, the format context and the JSON object. */
     private const array VALUE_TYPES = [
         'Attribute/Serialize.php',
         'Configuration/SerializerConfiguration.php',
         'Core/FormatContext.php',
         'Event/SerializationCompletedEvent.php', 'Event/SerializationStartedEvent.php',
         'Core/Result/SerializationResult.php',
+        'ValueObject/JsonObject.php',
     ];
 
     /** Where each kariricode/contract and kariricode/exception namespace may be imported (§31). */
@@ -167,7 +168,7 @@ final class ArfaConformanceTest extends TestCase
             self::assertTrue($type->isFinal() && $type->isReadOnly(), $relative);
         }
 
-        self::assertCount(6, self::VALUE_TYPES);
+        self::assertCount(7, self::VALUE_TYPES);
     }
 
     #[Test]
