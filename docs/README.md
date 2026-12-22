@@ -16,7 +16,9 @@ payload ────────────────────────
 array ─► AttributeSerializer::hydrate ───────┤  declared properties only, PropertyType (no coercion)
    PropertyChangeApplier ─► a copy ◄─────────┘
 
-encoders: JsonEncoder, XmlEncoder (XmlBuilder, XmlTree), CsvEncoder (CsvReader), QueryStringEncoder (QueryStringParser)
+JSON text ─► StrictJsonReader ─► JsonObject, list or scalar ─► CanonicalJson ─► the text RFC 8785 gives it
+
+encoders: JsonEncoder (StrictJsonReader when strict), XmlEncoder (XmlBuilder, XmlTree), CsvEncoder (CsvReader), QueryStringEncoder (QueryStringParser)
 kariricode/processor-pipeline ─► SerializationProcessor (array to payload), DeserializationProcessor (payload to array)
 kariricode/contract container ─► SerializerServiceProvider: registry, engine, AttributeSerializer
 ```
@@ -34,8 +36,9 @@ kariricode/contract container ─► SerializerServiceProvider: registry, engine
 | [ADR-007](adr/ADR-007-toolchain-through-kcode.md) | Quality gates through KaririCode Devkit |
 | [ADR-008](adr/ADR-008-csv-and-query-strings-without-losses.md) | CSV per RFC 4180 and query strings without `parse_str()` |
 | [ADR-009](adr/ADR-009-specification-4.8.1-failures-and-a-serialize-lane.md) | Specification 4.8.1: one rule per named constructor, typed failure data, a serialize lane |
+| [ADR-010](adr/ADR-010-strict-json-and-one-canonical-text.md) | Strict JSON, and one canonical text per JSON value (RFC 8785) |
 | [SPEC-001](spec/SPEC-001-serialization-engine.md) | The engine: registry, context, plain data, results, events, attributes, integrations |
-| [SPEC-002](spec/SPEC-002-format-reference.md) | The four formats |
+| [SPEC-002](spec/SPEC-002-format-reference.md) | The four formats; strict JSON and canonical text |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 3.1.0 against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results of 3.0.0 against Specification 4.6 |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |

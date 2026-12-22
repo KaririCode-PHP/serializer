@@ -25,6 +25,7 @@ with type-checked values.
 - [Installation](#installation)
 - [Usage](#usage)
 - [Formats and parameters](#formats-and-parameters)
+- [Strict JSON and canonical text](#strict-json-and-canonical-text)
 - [Attributes](#attributes)
 - [Results and events](#results-and-events)
 - [Integrations](#integrations)
@@ -49,8 +50,11 @@ with type-checked values.
   and reference cycles throw `UnencodableDataException` naming the path
   (ADR-002).
 - **Strict reading** — malformed payloads throw
-  `MalformedPayloadException` with the line or record, never the text
-  (ADR-005, ADR-008).
+  `MalformedPayloadException` with the line, record or byte, never the
+  text (ADR-005, ADR-008).
+- **One text per JSON value** — `StrictJsonReader` refuses a repeated
+  name and a number PHP would change, and `CanonicalJson` writes the text
+  RFC 8785 gives a value, for digests and signatures (ADR-010).
 - **XML that round-trips** — attributes as `@name` keys, text as `#`,
   lists as `<item>` elements; no DTDs, no network (ADR-005).
 - **CSV per RFC 4180** — quoted line breaks, a header that every record
@@ -154,7 +158,7 @@ are checked: a wrong type or value throws `InvalidFormatException`.
 
 | Format | Parameters | Reads back as |
 |---|---|---|
-| `json` | `pretty`, `flags`, `depth` | the JSON types; objects as arrays, big integers as strings |
+| `json` | `pretty`, `flags`, `depth`, `strict` | the JSON types; objects as arrays, big integers as strings |
 | `xml` | `root`, `pretty` | strings; attributes as `@name`, text beside elements as `#`, `<item>` siblings as lists |
 | `csv` | `separator`, `enclosure`, `header`, `line_break`, `escape_formulas`, `bom` | strings; with `header`, maps from the header's names |
 | `query_string` | `depth` | strings, nested by brackets |
@@ -172,6 +176,34 @@ format's rules. Points worth knowing:
   attribute, the key `#` the element's text.
 - JSON writes `{}` and `[]` alike as `[]`: an empty PHP array has no
   other form.
+- JSON keeps the last of two equal names, as `json_decode()` does, unless
+  `strict` is set.
+
+## Strict JSON and canonical text
+
+Two programs can read one JSON text as two values: `json_decode()` keeps
+the last of two equal names, RFC 8259 lets another parser do otherwise, and
+one that keeps numbers as doubles rounds 12345678901234567890.
+`StrictJsonReader` refuses both cases. `CanonicalJson` writes the one text
+that [RFC 8785](https://www.rfc-editor.org/rfc/rfc8785) gives a value, so a
+digest or a signature of it can be checked in any language:
+
+```php
+use KaririCode\Serializer\Core\CanonicalJson;
+use KaririCode\Serializer\Core\StrictJsonReader;
+
+$request = StrictJsonReader::read('{"amount": 250.00, "account": "c-102", "options": {}}');
+
+$text = CanonicalJson::of($request);
+// {"account":"c-102","amount":250,"options":{}}
+
+$digest = hash('sha256', $text);   // the same for any order of the names, spacing or escapes
+```
+
+An object comes back as a `JsonObject`, whose `$members` are its values by
+name, and an array as a list, so `{}` and `[]` stay apart. To read strictly
+into arrays, set the format's parameter:
+`$engine->deserialize($payload, 'json', ['strict' => true])`.
 
 ## Attributes
 
@@ -290,6 +322,7 @@ declared one.
 
 - Only plain data is serialized: objects must be converted first, and data a format cannot hold is refused rather than dropped ([ADR-002](docs/adr/ADR-002-plain-data-or-a-refusal.md)).
 - XML is read without document types: a document that relies on a DTD or entities is refused ([ADR-005](docs/adr/ADR-005-xml-without-document-types.md)).
+- `CanonicalJson` writes every number as a double, as RFC 8785 does: `1` and `1.0` share one text, and an integer that a double does not keep, such as 9007199254740993, is refused, so send it as a string ([ADR-010](docs/adr/ADR-010-strict-json-and-one-canonical-text.md)).
 - With attributes, nothing is published or set unless declared, and they need an implementation of the Inspection ports, such as kariricode/property-inspector ([ADR-003](docs/adr/ADR-003-attributes-through-the-inspection-ports.md)).
 
 ## Errors
@@ -311,7 +344,7 @@ Messages name formats, parameters, paths of keys, positions in a payload
 and types — never values, payload text or a parser's own words. Each
 named constructor states one rule and sets typed data that a handler
 reads instead of the message: `$format`, `$parameter`, `$path`,
-`$record`, `$payloadLine`, `$givenType`… (ADR-009).
+`$record`, `$payloadLine`, `$offset`, `$givenType`… (ADR-009).
 
 ## Conformance
 
@@ -340,7 +373,7 @@ The gates run through KaririCode Devkit (`kcode`); see
 
 ## Compatibility
 
-The 37 public types tagged `@api` are covered: within 3.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). Message texts, performance and cache or serialized formats are not part of the promise.
+The 40 public types tagged `@api` are covered: within 3.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
 
 ## Development
 
@@ -363,7 +396,7 @@ composer sbom      # CycloneDX SBOM
 
 - [SPEC-001: KaririCode\Serializer 2.0 — The Engine](docs/spec/SPEC-001-serialization-engine.md)
 - [SPEC-002: KaririCode\Serializer 2.0 — Format Reference](docs/spec/SPEC-002-format-reference.md)
-- [Architecture decision records](docs/adr) (9)
+- [Architecture decision records](docs/adr) (10)
 - [QD-V480-COMPLIANCE: kariricode/serializer](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/serializer](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/serializer 2.0.0](docs/quality/QD-V433-COMPLIANCE.md)

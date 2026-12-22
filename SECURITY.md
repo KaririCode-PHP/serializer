@@ -41,8 +41,9 @@ encoding and every key and value come from whoever sent them. The
 threats are a parser that can be made to read files or the network or
 to exhaust memory, a payload that sets properties nobody meant to
 expose, values silently converted into something else on the way in or
-out, an export that turns into code when a spreadsheet opens it, and
-messages that leak data into logs.
+out, a JSON text that two programs read as two values, an export that
+turns into code when a spreadsheet opens it, and messages that leak data
+into logs.
 
 ```
 client ─► payload ─► SerializerEngine::deserialize ─► encoder (strict grammar) ─► array ─► validate ─► hydrate ─► copy of a DTO
@@ -55,6 +56,8 @@ application data ─► PlainData (plain or refused) ─► encoder ─► paylo
 | Objects built from untrusted payloads | Decoders return arrays and scalars only (no `unserialize()`, JSON objects as arrays); DTOs are copies of a target the application built, with only its declared properties set | A custom encoder must keep to arrays | V1.5.2 |
 | Mass assignment | Only `#[Serialize]` properties are read or written; groups narrow what a payload may set per call; values must fit their property's type without coercion | A declared property is settable: declare only what clients may send, per group | V15.3.3 |
 | Values changed in conversion | Plain data or a refusal: objects, INF, NAN and cycles are refused; floats keep every digit; false, null and empty arrays are written or refused, never dropped; big JSON integers stay strings; CSV records must match the header | XML, CSV and query strings read strings only: convert and validate before use | V2.2.1 |
+| One JSON text read as two values, by this package and by another program | `StrictJsonReader`, and the `json` format with `strict`, refuse an object that repeats a name, compared after its escapes, and a number PHP would change | `strict` is off by default, because it refuses what 3.x reads: turn it on where another program reads the same text | V1.5.3 |
+| A digest or a signature that fits another request | `CanonicalJson` writes one text per JSON value (RFC 8785): `{}` and `[]` differ, and an integer that a double does not keep is refused, not rounded | It covers what the caller passes: include everything that tells two requests apart, such as the tenant and the operation | — |
 | Malformed or oversized payloads | Strict grammars (RFC 8259, XML 1.0, RFC 4180); nesting bounded by `depth` (512) for JSON and query strings, libxml's own limit for XML; query names are not truncated at `max_input_vars` | The size of a payload is bounded by the transport: bound request bodies and uploads | — |
 | Formula injection in CSV | Fields are quoted and enclosures doubled per RFC 4180 §2.6–§2.7; `escape_formulas` prefixes ' to string fields that start with =, +, -, @, tab, CR or NUL | Off by default, because it changes data: turn it on for files people open in spreadsheets | V1.2.10 |
 | Values leaking through logs | Exception messages name formats, parameters, paths of keys and types, never values or payload text, quoted through kariricode/exception (control characters neutralized); `SerializationStartedEvent` carries no data | `SerializationCompletedEvent` holds data and payload by design: log `payloadSize()`, not the result | V16.2.5 |
@@ -70,6 +73,8 @@ Level 2 is the target. The controls above map to these tests:
 | Declared properties only, typed | `AttributeSerializerTest` (`aPayloadIsWrittenIntoACopyOfTheTarget`, `groupsLimitWhatAPayloadMaySet`, `aValueThatDoesNotFitItsPropertyThrows`), `PropertyTypeTest` |
 | Plain data or a refusal | `SerializerEngineTest::whatIsNotPlainDataIsRefusedWithItsPath`, the `unencodable` cases of each encoder suite |
 | Strict reading | the `malformed` cases of each encoder suite; `CsvEncoderTest`, `QueryStringEncoderTest` depth cases |
+| Strict JSON | `StrictJsonReaderTest`, `JsonEncoderTest::strictReadingRefusesWhatPhpWouldChange` |
+| One text per JSON value | `CanonicalJsonTest`, `CanonicalNumberTest`, `CanonicalDigestTest` |
 | Formula escaping | `CsvEncoderTest` (`formulas escaped`), `ApiRoundTripTest::anExportIsWrittenForSpreadsheetsAndReadBack` |
 | Messages without values | `ExceptionsTest` |
 | libxml state restored | `XmlEncoderTest::libxmlErrorStateIsRestoredAfterARead`, `errorsAlreadyInLibxmlsBufferNeitherConfuseNorSurviveARead` |
@@ -100,6 +105,8 @@ Level 2 is the target. The controls above map to these tests:
 - Deserialize, then sanitize and validate the array, then hydrate the
   DTO; declare only what clients may set, and use groups per endpoint.
 - Turn on `escape_formulas` for CSV that people open in spreadsheets.
+- Set `strict` for JSON that another program also reads, and take digests
+  and signatures of `CanonicalJson::of()`, not of the text received.
 - Register custom encoders at boot, then share the engine; refuse
   document types in any XML encoder you add.
 - Redact `SerializationCompletedEvent::$result` before writing it to
