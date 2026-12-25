@@ -164,6 +164,22 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
         return $malformed;
     }
 
+    public static function jsonInputLimitExceeded(string $format): self
+    {
+        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload exceeds the input byte limit.');
+        $malformed->format = $format;
+
+        return $malformed;
+    }
+
+    public static function jsonObservationBudgetExceeded(string $format): self
+    {
+        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload exceeds the numerical observation work limit.');
+        $malformed->format = $format;
+
+        return $malformed;
+    }
+
     public static function jsonNumberWouldChange(string $format, int $offset): self
     {
         $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: a number would change when PHP reads it (at byte {$offset}).");

@@ -5,8 +5,10 @@ declare(strict_types=1);
 namespace KaririCode\Serializer\Core;
 
 use JsonException;
+use KaririCode\Serializer\Exception\InvalidFormatException;
 use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\ValueObject\JsonObject;
+use KaririCode\Serializer\ValueObject\ObservedJson;
 
 // ── Core: StrictJsonReader ───────────────────────────────────────────
 // Reads JSON whole, or refuses what PHP would change in silence.
@@ -44,6 +46,7 @@ final class StrictJsonReader
     private function __construct(
         private readonly string $json,
         private readonly string $format,
+        private readonly ?JsonNumberObservations $observations = null,
     ) {}
 
     /**
@@ -56,11 +59,51 @@ final class StrictJsonReader
         // json_validate() settles the grammar, the encoding and the depth, so
         // the walk below meets valid JSON only. Like json_decode(), it counts
         // the values inside the deepest array as a level of their own.
+        self::validate(json: $json, depth: $depth, format: $format);
+
+        return (new self(json: $json, format: $format))->value();
+    }
+
+    /**
+     * Read strict JSON with every original number observed in source order.
+     * Positive byte and work limits are mandatory. A number costs one unit
+     * plus its path length. No result is exposed after any failed read.
+     *
+     * @param int<1, 2147483647> $depth
+     */
+    public static function readObserved(
+        string $json,
+        int $maxInputBytes,
+        int $maxObservationWork,
+        int $depth = 512,
+    ): ObservedJson {
+        $format = 'json';
+        self::checkPositiveLimit(format: $format, parameter: 'maxInputBytes', value: $maxInputBytes);
+        self::checkPositiveLimit(format: $format, parameter: 'maxObservationWork', value: $maxObservationWork);
+        if (strlen($json) > $maxInputBytes) {
+            throw MalformedPayloadException::jsonInputLimitExceeded(format: $format);
+        }
+        self::validate(json: $json, depth: $depth, format: $format);
+
+        $observations = new JsonNumberObservations(remaining: $maxObservationWork, format: $format);
+        $value = (new self(json: $json, format: $format, observations: $observations))->value();
+
+        return new ObservedJson(value: $value, numbers: $observations->numbers());
+    }
+
+    /** @param int<1, 2147483647> $depth */
+    private static function validate(string $json, int $depth, string $format): void
+    {
         if (!json_validate(json: $json, depth: min($depth + 1, 2_147_483_647))) {
             throw MalformedPayloadException::jsonNotParsable(format: $format, previous: new JsonException(json_last_error_msg(), json_last_error()));
         }
+    }
 
-        return (new self(json: $json, format: $format))->value();
+    private static function checkPositiveLimit(string $format, string $parameter, int $value): void
+    {
+        if ($value < 1) {
+            throw InvalidFormatException::parameterOutOfRange(format: $format, parameter: $parameter, minimum: 1, maximum: PHP_INT_MAX);
+        }
     }
 
     /**
@@ -96,7 +139,7 @@ final class StrictJsonReader
 
             $this->skipSpace();
             ++$this->position; // the colon
-            $members[$name] = $this->value();
+            $members[$name] = null === $this->observations ? $this->value() : $this->observedValue($name);
         }
 
         return new JsonObject($members);
@@ -111,10 +154,20 @@ final class StrictJsonReader
         ++$this->position;
 
         while (!$this->closes(']')) {
-            $items[] = $this->value();
+            $items[] = null === $this->observations ? $this->value() : $this->observedValue(count($items));
         }
 
         return $items;
+    }
+
+    /** @return JsonObject|list<mixed>|string|int|float|bool|null */
+    private function observedValue(string|int $segment): JsonObject|array|string|int|float|bool|null
+    {
+        $this->observations?->enter($segment);
+        $value = $this->value();
+        $this->observations?->leave();
+
+        return $value;
     }
 
     /**
@@ -176,7 +229,10 @@ final class StrictJsonReader
         $digits = substr(string: $this->json, offset: $offset, length: $length);
         $this->position += $length;
 
-        return self::kept($digits) ?? throw MalformedPayloadException::jsonNumberWouldChange(format: $this->format, offset: $offset);
+        $value = self::kept($digits) ?? throw MalformedPayloadException::jsonNumberWouldChange(format: $this->format, offset: $offset);
+        $this->observations?->record($offset, $digits);
+
+        return $value;
     }
 
     /**

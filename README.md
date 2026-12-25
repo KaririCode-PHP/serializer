@@ -205,6 +205,30 @@ name, and an array as a list, so `{}` and `[]` stay apart. To read strictly
 into arrays, set the format's parameter:
 `$engine->deserialize($payload, 'json', ['strict' => true])`.
 
+### Observe original JSON numbers
+
+When a policy must compare the exact number written on the wire rather
+than its rounded PHP representation, opt in to the bounded strict reader:
+
+```php
+use KaririCode\Serializer\Core\StrictJsonReader;
+
+$result = StrictJsonReader::readObserved(
+    json: '18014398509481984.1',
+    maxInputBytes: 32,
+    maxObservationWork: 1,
+);
+$number = $result->numbers[0];
+assert($number->compareToInteger(18014398509481984) === 1);
+assert(!$number->isInteger());
+```
+
+Each observation has its original `lexeme`, byte `offset` and typed
+`path` (string object names, integer array indices). The result retains the
+same decoded value as `read()` and is returned only after the entire
+document succeeds. Observation work counts each number plus each path
+segment. Policy bounds and authorization remain the caller's responsibility.
+
 ## Attributes
 
 ```php
