@@ -569,7 +569,8 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(10, $adrs);
+        self::assertCount(11, $adrs);
+        self::assertFileExists(dirname(__DIR__, 2) . '/docs/adr/ADR-011-opt-in-exact-json-number-observation.md');
 
         foreach ($adrs as $path) {
             $adr = (string) file_get_contents($path);

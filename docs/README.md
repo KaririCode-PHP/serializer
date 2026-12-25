@@ -37,6 +37,7 @@ kariricode/contract container ─► SerializerServiceProvider: registry, engine
 | [ADR-008](adr/ADR-008-csv-and-query-strings-without-losses.md) | CSV per RFC 4180 and query strings without `parse_str()` |
 | [ADR-009](adr/ADR-009-specification-4.8.1-failures-and-a-serialize-lane.md) | Specification 4.8.1: one rule per named constructor, typed failure data, a serialize lane |
 | [ADR-010](adr/ADR-010-strict-json-and-one-canonical-text.md) | Strict JSON, and one canonical text per JSON value (RFC 8785) |
+| [ADR-011](adr/ADR-011-opt-in-exact-json-number-observation.md) | Future opt-in exact numeric observations without changing normal strict reads or canonical digests |
 | [SPEC-001](spec/SPEC-001-serialization-engine.md) | The engine: registry, context, plain data, results, events, attributes, integrations |
 | [SPEC-002](spec/SPEC-002-format-reference.md) | The four formats; strict JSON and canonical text |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 3.3.0 against Specification 4.8.1 |
