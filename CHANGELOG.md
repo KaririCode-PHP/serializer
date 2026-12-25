@@ -6,6 +6,14 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Opt-in `StrictJsonReader::readObserved()` retains exact numeric tokens,
+  typed paths and byte offsets with mandatory input and observation budgets
+  (ADR-011). Each observation classifies integers and compares with native
+  signed integer bounds without rounding. Existing strict reads and
+  canonical text retain their established semantics.
+
 ## [3.3.0] - 2026-12-22
 
 Strict JSON, and one canonical text per JSON value (ADR-010). Nothing
