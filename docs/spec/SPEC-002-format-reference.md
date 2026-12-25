@@ -196,3 +196,26 @@ gives a value:
 | J-2 | Two texts of one JSON value have one canonical text; `{}` and `[]` have different ones. |
 | J-3 | A canonical text, whichever implementation of RFC 8785 wrote it, is read and written again as itself. |
 | J-4 | No ini setting and no locale changes the text. |
+
+### 5.1. Opt-in exact numeric observation (future additive contract)
+
+[ADR-011](../adr/ADR-011-opt-in-exact-json-number-observation.md) defines
+the requirements for an optional strict reading operation. It is not an
+available API in Serializer 3.3.0. J-1 through J-4 and all existing
+signatures and canonical text remain unchanged.
+
+| ID | Normative requirement for the future operation |
+|---|---|
+| J-5 | Each numeric value in the validated document has one immutable source observation with the exact number bytes, zero-based byte offset and typed root-relative member path. |
+| J-6 | The decoded value and all original strict-reader refusals are unchanged; the result is atomic and never returned for a failed read. |
+| J-7 | Integer classification and comparisons against signed integer bounds use original lexemes exactly, without binary64 rounding or exponent-sized allocations. |
+| J-8 | The operation requires explicit input-byte and aggregate observation-work budgets; over-budget inputs fail closed with no payload disclosure. |
+| J-9 | Existing behavior, canonical digests, compatibility and instruction budgets are preserved and demonstrated by the governed quality and security gates. |
+
+The aggregate observation-work budget counts one unit per numeric token
+and one per segment of its path. No new runtime dependency or second
+JSON grammar is permitted. Application-specific bounds, binary32
+conversion and authorization are outside the Serializer contract. Test
+obligations and negatives are specified in ADR-011. The runtime, public
+API, exception taxonomy and admission evidence will be reviewed in a
+separate implementation PR.
