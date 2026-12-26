@@ -29,7 +29,12 @@ use Throwable;
  *
  * Example:
  *
- *     throw UnencodableDataException::cannotHold(format: 'csv', path: 'orders.0.items', what: 'a nested array');
+ * ```php
+ * use KaririCode\Serializer\Exception\UnencodableDataException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * $exception = UnencodableDataException::nestsTooDeep('json', 'items', 512);
+ * assert($exception->errorCode === SerializerCode::UnencodableData);
+ * ```
  *
  * References: ADR-002; ADR-004; ADR-010; SPEC-002.
  *

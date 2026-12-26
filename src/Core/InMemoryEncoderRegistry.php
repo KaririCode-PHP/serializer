@@ -30,8 +30,12 @@ use KaririCode\Serializer\Exception\InvalidFormatException;
  *
  * Example:
  *
- *     $registry = InMemoryEncoderRegistry::withDefaults();
- *     $registry->register(new NdjsonEncoder());
+ * ```php
+ * use KaririCode\Serializer\Core\InMemoryEncoderRegistry;
+ * $registry = InMemoryEncoderRegistry::withDefaults();
+ * assert($registry->has('json') && !$registry->has('unknown'));
+ * assert($registry->resolve('json')->format() === 'json');
+ * ```
  *
  * References: ADR-001; SPEC-002.
  *

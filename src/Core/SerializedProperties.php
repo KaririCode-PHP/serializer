@@ -39,10 +39,13 @@ use ReflectionClass;
  *
  * Example:
  *
- *     $properties = new SerializedProperties(class: Customer::class, groups: ['public']);
- *     $inspector->inspect(object: $customer, attributeClass: Serialize::class, handler: $properties);
- *     $properties->values(); // ['name' => 'Ana']
- *     SerializedProperties::of(target: new CustomerInput(), groups: ['create'])->properties();
+ * ```php
+ * use KaririCode\Serializer\Core\SerializedProperties;
+ * use KaririCode\Serializer\Tests\Support\Address;
+ * // Address is an annotated fixture from the repository.
+ * $properties = SerializedProperties::of(new Address(city: 'Crato', zip: '1'));
+ * assert($properties->declared() && $properties->values()['zip_code'] === '1');
+ * ```
  *
  * References: kariricode/contract ADR-007 (Inspection); ADR-003.
  *

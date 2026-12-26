@@ -30,7 +30,12 @@ use Throwable;
  *
  * Example:
  *
- *     throw MalformedPayloadException::csvRecordWidthDiffers(format: 'csv', record: 3, fields: 4, headerFields: 3);
+ * ```php
+ * use KaririCode\Serializer\Exception\MalformedPayloadException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * $exception = MalformedPayloadException::csvRecordWidthDiffers('csv', 3, 4, 3);
+ * assert($exception->errorCode === SerializerCode::MalformedPayload);
+ * ```
  *
  * References: ADR-004; ADR-005; ADR-008; ADR-010; SPEC-002.
  *

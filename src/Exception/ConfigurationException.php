@@ -24,7 +24,12 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     throw ConfigurationException::invalidBinding(PropertyInspector::class, 'array');
+ * ```php
+ * use KaririCode\Serializer\Exception\ConfigurationException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * $exception = ConfigurationException::invalidBinding('service', 'array');
+ * assert($exception->errorCode === SerializerCode::InvalidBinding);
+ * ```
  *
  * References: ADR-004; ADR-006.
  *

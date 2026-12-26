@@ -25,11 +25,17 @@ use Throwable;
  *
  * Example:
  *
- *     try {
- *         $engine->deserialize($body, 'json');
- *     } catch (SerializerException $e) {
- *         $code = $e->errorCode; // a SerializerCode case
- *     }
+ * ```php
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * use KaririCode\Serializer\Exception\SerializerException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * try {
+ *     (new SerializerEngine())->deserialize('{}', 'unknown');
+ *     throw new LogicException('Expected rejection');
+ * } catch (SerializerException $exception) {
+ *     assert($exception->errorCode === SerializerCode::UnknownFormat);
+ * }
+ * ```
  *
  * References: ADR-004.
  *

@@ -24,11 +24,15 @@ use KaririCode\Serializer\Core\Result\SerializationResult;
  *
  * Example:
  *
- *     $observer = static function (object $event) use ($metrics): void {
- *         if ($event instanceof SerializationCompletedEvent) {
- *             $metrics->observe('serialization_ms', $event->durationMs);
- *         }
- *     };
+ * ```php
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * use KaririCode\Serializer\Event\SerializationCompletedEvent;
+ * $events = [];
+ * $engine = new SerializerEngine(observer: static function (object $event) use (&$events): void { $events[] = $event; });
+ * $engine->serialize(['id' => 7], 'json');
+ * assert($events[1] instanceof SerializationCompletedEvent);
+ * assert($events[1]->result->payload === '{"id":7}' && $events[1]->durationMs >= 0);
+ * ```
  *
  * References: ADR-006; ARFA 1.3 P5.
  *

@@ -27,7 +27,12 @@ use Throwable;
  *
  * Example:
  *
- *     throw PayloadMismatchException::doesNotFit(path: 'age', property: Customer::class . '::$age', type: 'string');
+ * ```php
+ * use KaririCode\Serializer\Exception\PayloadMismatchException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * $exception = PayloadMismatchException::doesNotFit('customer.age', 'age', 'int');
+ * assert($exception->errorCode === SerializerCode::PayloadMismatch);
+ * ```
  *
  * References: ADR-003; ADR-004.
  *

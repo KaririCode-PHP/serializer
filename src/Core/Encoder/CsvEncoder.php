@@ -40,8 +40,14 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *
  * Example:
  *
- *     $engine->serialize([['id' => 1, 'note' => 'a, b']], 'csv')->payload; // "id,note\r\n1,\"a, b\"\r\n"
- *     $engine->deserialize("id,note\r\n1,\"a, b\"\r\n", 'csv');             // [['id' => '1', 'note' => 'a, b']]
+ * ```php
+ * use KaririCode\Serializer\Core\Encoder\CsvEncoder;
+ * use KaririCode\Serializer\Core\FormatContext;
+ * $encoder = new CsvEncoder();
+ * $context = new FormatContext('csv');
+ * $payload = $encoder->encode([['id' => 1, 'note' => 'a, b']], $context);
+ * assert($encoder->decode($payload, $context) === [['id' => '1', 'note' => 'a, b']]);
+ * ```
  *
  * References: RFC 4180; OWASP CSV Injection; OWASP ASVS 5.0 V1.2.10; ADR-008; SPEC-002 §3.
  *

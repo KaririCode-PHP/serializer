@@ -26,7 +26,12 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     throw InvalidAttributeException::duplicateName(Customer::class, 'email');
+ * ```php
+ * use KaririCode\Serializer\Exception\InvalidAttributeException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * $exception = InvalidAttributeException::duplicateName('Customer', 'email');
+ * assert($exception->errorCode === SerializerCode::InvalidAttribute);
+ * ```
  *
  * References: ADR-003; ADR-004.
  *

@@ -25,7 +25,12 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     throw InvalidFormatException::unknownFormat('yaml');
+ * ```php
+ * use KaririCode\Serializer\Exception\InvalidFormatException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * $exception = InvalidFormatException::unknownFormat('yaml');
+ * assert($exception->errorCode === SerializerCode::UnknownFormat);
+ * ```
  *
  * References: ADR-001; ADR-004; SPEC-001 §5.
  *

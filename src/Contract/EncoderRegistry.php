@@ -22,8 +22,13 @@ namespace KaririCode\Serializer\Contract;
  *
  * Example:
  *
- *     $registry->register(new NdjsonEncoder());
- *     $registry->resolve('ndjson')->decode($payload, $context);
+ * ```php
+ * use KaririCode\Serializer\Contract\EncoderRegistry;
+ * use KaririCode\Serializer\Core\InMemoryEncoderRegistry;
+ * $registry = InMemoryEncoderRegistry::withDefaults();
+ * assert($registry instanceof EncoderRegistry);
+ * assert($registry->resolve('json')->format() === 'json');
+ * ```
  *
  * References: ADR-001; SPEC-001 §2.
  *

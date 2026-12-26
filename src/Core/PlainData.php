@@ -32,8 +32,12 @@ use UnitEnum;
  *
  * Example:
  *
- *     PlainData::of(data: ['status' => Status::Active, 'total' => 9.5], format: 'json', depth: 512);
- *     // ['status' => 'active', 'total' => 9.5]
+ * ```php
+ * use KaririCode\Serializer\Core\PlainData;
+ * enum ExampleStatus: string { case Active = 'active'; }
+ * $plain = PlainData::of(['status' => ExampleStatus::Active, 'total' => 9.5], 'json', 512);
+ * assert($plain === ['status' => 'active', 'total' => 9.5]);
+ * ```
  *
  * References: ADR-002; kariricode/contract SerializableData (errata E-001); SPEC-001 §3.
  *

@@ -34,8 +34,13 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *
  * Example:
  *
- *     $engine->serialize(['q' => 'a b', 'page' => 2, 'tags' => ['x', 'y']], 'query_string')->payload;
- *     // 'q=a%20b&page=2&tags%5B0%5D=x&tags%5B1%5D=y'
+ * ```php
+ * use KaririCode\Serializer\Core\Encoder\QueryStringEncoder;
+ * use KaririCode\Serializer\Core\FormatContext;
+ * $encoder = new QueryStringEncoder();
+ * $context = new FormatContext('query_string');
+ * assert($encoder->encode(['q' => 'a b', 'page' => 2], $context) === 'q=a%20b&page=2');
+ * ```
  *
  * References: RFC 3986 §2.1; WHATWG URL Standard; ADR-008; SPEC-002 §4.
  *

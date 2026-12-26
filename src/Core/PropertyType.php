@@ -33,8 +33,13 @@ use ReflectionUnionType;
  *
  * Example:
  *
- *     PropertyType::fit(new ReflectionProperty(Customer::class, 'plan'), 'pro'); // [true, Plan::Pro]
- *     PropertyType::fit(new ReflectionProperty(Customer::class, 'age'), '41');   // [false, '41']
+ * ```php
+ * use KaririCode\Serializer\Core\PropertyType;
+ * final class CustomerExample { public int $age = 41; }
+ * $property = new ReflectionProperty(CustomerExample::class, 'age');
+ * assert(PropertyType::fit($property, '41') === [false, '41']);
+ * assert(PropertyType::fit($property, 41) === [true, 41]);
+ * ```
  *
  * References: PHP RFC "Scalar Type Hints v5" (strict mode); PHP RFC "Property hooks"; ADR-003.
  *

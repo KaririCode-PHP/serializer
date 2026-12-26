@@ -38,9 +38,14 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *
  * Example:
  *
- *     $engine->serialize(['name' => 'José', 'total' => 1.0], 'json')->payload; // {"name":"José","total":1.0}
- *     $engine->deserialize('{"order":12345678901234567890}', 'json');          // ['order' => '12345678901234567890']
- *     $engine->deserialize('{"a":1,"a":2}', 'json', ['strict' => true]);       // throws MalformedPayloadException
+ * ```php
+ * use KaririCode\Serializer\Core\Encoder\JsonEncoder;
+ * use KaririCode\Serializer\Core\FormatContext;
+ * $encoder = new JsonEncoder();
+ * $context = new FormatContext('json');
+ * assert($encoder->encode(['name' => 'José', 'total' => 1.0], $context) === '{"name":"José","total":1.0}');
+ * assert($encoder->decode('{"order":12345678901234567890}', $context) === ['order' => '12345678901234567890']);
+ * ```
  *
  * References: RFC 8259; ADR-002; ADR-010; SPEC-002 §1.
  *

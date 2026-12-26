@@ -29,7 +29,11 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     $error->errorCode === SerializerCode::UnknownFormat; // [SER_3502]
+ * ```php
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * assert(SerializerCode::UnknownFormat->value === 3502);
+ * assert(SerializerCode::prefix() === 'SER');
+ * ```
  *
  * References: ADR-004; kariricode/exception CODE-BLOCKS.md.
  *

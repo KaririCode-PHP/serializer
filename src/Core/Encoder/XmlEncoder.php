@@ -36,9 +36,13 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
  *
  * Example:
  *
- *     $engine->serialize(['@id' => 7, 'name' => 'Ana', 'tags' => ['a', 'b']], 'xml')->payload;
- *     // <?xml version="1.0" encoding="UTF-8"?>
- *     // <root id="7"><name>Ana</name><tags><item>a</item><item>b</item></tags></root>
+ * ```php
+ * use KaririCode\Serializer\Core\Encoder\XmlEncoder;
+ * use KaririCode\Serializer\Core\FormatContext;
+ * $encoder = new XmlEncoder();
+ * $context = new FormatContext('xml');
+ * assert(str_contains($encoder->encode(['@id' => 7, 'name' => 'Ana'], $context), '<root id="7"><name>Ana</name></root>'));
+ * ```
  *
  * References: XML 1.0 (Fifth Edition); OWASP XML External Entity Prevention Cheat Sheet; ADR-005; SPEC-002 §2.
  *

@@ -21,7 +21,20 @@ namespace KaririCode\Serializer\Event;
  *
  * Example:
  *
- *     if ($event->operation === Operation::Deserialize) { $metrics->increment('payloads_read'); }
+ * ```php
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * use KaririCode\Serializer\Event\Operation;
+ * use KaririCode\Serializer\Event\SerializationStartedEvent;
+ * $operations = [];
+ * $engine = new SerializerEngine(observer: static function (object $event) use (&$operations): void {
+ *     if ($event instanceof SerializationStartedEvent) {
+ *         $operations[] = $event->operation;
+ *     }
+ * });
+ * $engine->serialize(['id' => 7], 'json');
+ * $engine->deserialize('{"id":7}', 'json');
+ * assert($operations === [Operation::Serialize, Operation::Deserialize]);
+ * ```
  *
  * References: ADR-006; ARFA 1.3 P5 and E-003 (pure: nothing reads a backing value).
  *

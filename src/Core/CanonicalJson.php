@@ -32,8 +32,11 @@ use KaririCode\Serializer\ValueObject\JsonObject;
  *
  * Example:
  *
- *     CanonicalJson::of(['b' => 1.0, 'a' => new JsonObject()]); // {"a":{},"b":1}
- *     hash('sha256', CanonicalJson::of(StrictJsonReader::read($json)));
+ * ```php
+ * use KaririCode\Serializer\Core\CanonicalJson;
+ * use KaririCode\Serializer\ValueObject\JsonObject;
+ * assert(CanonicalJson::of(['b' => 1.0, 'a' => new JsonObject()]) === '{"a":{},"b":1}');
+ * ```
  *
  * References: RFC 8785 §3.2 and appendix D; RFC 7493 §2.2; ADR-010;
  * SPEC-002 §5.

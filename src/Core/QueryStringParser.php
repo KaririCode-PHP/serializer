@@ -28,8 +28,11 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
  *
  * Example:
  *
- *     QueryStringParser::parse(query: 'user.name=Ana+Lima&tags[]=a&tags[]=b', depth: 512, format: 'query_string');
- *     // ['user.name' => 'Ana Lima', 'tags' => ['a', 'b']]
+ * ```php
+ * use KaririCode\Serializer\Core\QueryStringParser;
+ * assert(QueryStringParser::parse('user.name=Ana+Lima&tags[]=a&tags[]=b', 512, 'query_string')
+ *     === ['user.name' => 'Ana Lima', 'tags' => ['a', 'b']]);
+ * ```
  *
  * References: WHATWG URL Standard, application/x-www-form-urlencoded; ADR-008; SPEC-002 §4.
  *

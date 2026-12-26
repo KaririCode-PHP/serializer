@@ -11,7 +11,16 @@ namespace KaririCode\Serializer\ValueObject;
  * Preconditions: a successful, bounded strict read.
  * Thread-safety: immutable value and observation list.
  * Side effects: none.
- * Example: \KaririCode\Serializer\Core\StrictJsonReader::readObserved('1', 1, 1)->value; // 1
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Serializer\Core\StrictJsonReader;
+ * use KaririCode\Serializer\ValueObject\ObservedJson;
+ * $result = StrictJsonReader::readObserved('1', 1, 1);
+ * assert($result instanceof ObservedJson && $result->value === 1);
+ * assert($result->numbers[0]->lexeme === '1');
+ * ```
+ *
  * References: ADR-011 J-6 and J-8; SPEC-002 §5.1.
  *
  * @api

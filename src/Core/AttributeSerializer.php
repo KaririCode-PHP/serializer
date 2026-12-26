@@ -48,9 +48,17 @@ use UnitEnum;
  *
  * Example:
  *
- *     $serializer = new AttributeSerializer(new SerializerEngine(), new ReflectionPropertyInspector(), new ReflectionChangeApplier());
- *     $json = $serializer->serialize($customer, 'json')->payload;
- *     $copy = $serializer->deserialize(payload: $json, target: new CustomerInput(), format: 'json', groups: ['create']);
+ * ```php
+ * use KaririCode\Serializer\Core\AttributeSerializer;
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * use KaririCode\Serializer\Tests\Support\Address;
+ * use KaririCode\Serializer\Tests\Support\ReflectionInspector;
+ * use KaririCode\Serializer\Tests\Support\ReflectionApplier;
+ * // This executable test uses repository fixtures for the inspection ports.
+ * $serializer = new AttributeSerializer(new SerializerEngine(), new ReflectionInspector(), new ReflectionApplier());
+ * $data = $serializer->serialize(new Address(city: 'Crato', zip: '1'), 'json')->data;
+ * assert($data['city'] === 'Crato' && $data['zip_code'] === '1');
+ * ```
  *
  * References: kariricode/property-inspector ADR-006 and ADR-008; OWASP Mass Assignment Cheat Sheet; ADR-003.
  *

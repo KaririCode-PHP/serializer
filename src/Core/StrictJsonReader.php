@@ -32,8 +32,13 @@ use KaririCode\Serializer\ValueObject\ObservedJson;
  *
  * Example:
  *
- *     StrictJsonReader::read('{"method":"ping","params":{}}');
- *     // new JsonObject(['method' => 'ping', 'params' => new JsonObject()])
+ * ```php
+ * use KaririCode\Serializer\Core\StrictJsonReader;
+ * use KaririCode\Serializer\ValueObject\JsonObject;
+ * $object = StrictJsonReader::read('{"method":"ping","params":{}}');
+ * assert($object instanceof JsonObject && $object->members['method'] === 'ping');
+ * assert($object->members['params'] instanceof JsonObject);
+ * ```
  *
  * References: RFC 8259 §4, §6; RFC 7493 §2.2, §2.3; ADR-010; SPEC-002 §5.
  *

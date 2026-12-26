@@ -32,8 +32,11 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
  *
  * Example:
  *
- *     CsvReader::records(csv: "name,note\r\nAna,\"a, b\"\r\n", separator: ',', enclosure: '"', format: 'csv');
- *     // [['name', 'note'], ['Ana', 'a, b']]
+ * ```php
+ * use KaririCode\Serializer\Core\CsvReader;
+ * $records = CsvReader::records("name,note\r\nAna,\"a, b\"\r\n", ',', '"', 'csv');
+ * assert($records === [['name', 'note'], ['Ana', 'a, b']]);
+ * ```
  *
  * References: RFC 4180 §2; ADR-008; SPEC-002 §3.
  *

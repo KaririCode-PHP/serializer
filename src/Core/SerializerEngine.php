@@ -34,9 +34,12 @@ use KaririCode\Serializer\Core\Result\SerializationResult;
  *
  * Example:
  *
- *     $engine = new SerializerEngine();
- *     $engine->serialize(['id' => 7, 'tags' => ['a', 'b']], 'json')->payload; // '{"id":7,"tags":["a","b"]}'
- *     $engine->deserialize("id,name\r\n7,Ana\r\n", 'csv');                    // [['id' => '7', 'name' => 'Ana']]
+ * ```php
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * $engine = new SerializerEngine();
+ * assert($engine->serialize(['id' => 7, 'tags' => ['a', 'b']], 'json')->payload === '{"id":7,"tags":["a","b"]}');
+ * assert($engine->deserialize("id,name\r\n7,Ana\r\n", 'csv') === [['id' => '7', 'name' => 'Ana']]);
+ * ```
  *
  * References: ADR-001; ADR-002; ADR-006; SPEC-001.
  *

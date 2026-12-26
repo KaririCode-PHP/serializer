@@ -24,7 +24,12 @@ use KaririCode\Exception\ValidationException as ValidationBase;
  *
  * Example:
  *
- *     throw UnsupportedInputException::notAnArray(get_debug_type($input));
+ * ```php
+ * use KaririCode\Serializer\Exception\UnsupportedInputException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * $exception = UnsupportedInputException::notAnArray('string');
+ * assert($exception->errorCode === SerializerCode::UnsupportedInput);
+ * ```
  *
  * References: ADR-004; kariricode/contract Processor and Serializer.
  *

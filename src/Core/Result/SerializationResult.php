@@ -22,9 +22,13 @@ namespace KaririCode\Serializer\Core\Result;
  *
  * Example:
  *
- *     $result = $engine->serialize(['id' => 7], 'json');
- *     $result->payload;       // '{"id":7}'
- *     $result->payloadSize(); // 8 (bytes)
+ * ```php
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * use KaririCode\Serializer\Core\Result\SerializationResult;
+ * $result = (new SerializerEngine())->serialize(['id' => 7], 'json');
+ * assert($result instanceof SerializationResult);
+ * assert($result->payload === '{"id":7}' && $result->payloadSize() === 8);
+ * ```
  *
  * References: ADR-002; SPEC-001 §6.
  *

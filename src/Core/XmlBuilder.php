@@ -32,8 +32,13 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *
  * Example:
  *
- *     XmlBuilder::fill(element: $root, data: ['@id' => 7, 'tags' => ['a', 'b']], path: '', format: 'xml');
- *     // <root id="7"><tags><item>a</item><item>b</item></tags></root>
+ * ```php
+ * use KaririCode\Serializer\Core\XmlBuilder;
+ * $document = new DOMDocument();
+ * $root = $document->appendChild($document->createElement('root'));
+ * XmlBuilder::fill($root, ['@id' => 7, 'tags' => ['a', 'b']], '', 'xml');
+ * assert($document->saveXML($root) === '<root id="7"><tags><item>a</item><item>b</item></tags></root>');
+ * ```
  *
  * References: XML 1.0 (Fifth Edition) §2.2 and §2.3; ADR-005; SPEC-002 §2.
  *
