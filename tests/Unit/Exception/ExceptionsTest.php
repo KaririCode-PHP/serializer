@@ -98,6 +98,7 @@ final class ExceptionsTest extends TestCase
         yield 'csvRecordMissesAKey' => [static fn(): Throwable => UnencodableDataException::csvRecordMissesAKey(format: 'csv', path: '1.sku'), SerializerCode::UnencodableData, Validation::class, 'The format "csv" cannot hold a record without one of the first record\'s keys at "1.sku".'];
         yield 'csvRecordHasOtherKeys' => [static fn(): Throwable => UnencodableDataException::csvRecordHasOtherKeys(format: 'csv', path: '1'), SerializerCode::UnencodableData, Validation::class, 'The format "csv" cannot hold a record with keys the first record does not have at "1".'];
         yield 'csvNestedArray' => [static fn(): Throwable => UnencodableDataException::csvNestedArray(format: 'csv', path: '0.items'), SerializerCode::UnencodableData, Validation::class, 'The format "csv" cannot hold a nested array (CSV fields hold scalars) at "0.items".'];
+        yield 'jsonEncodingFailed' => [static fn(): Throwable => UnencodableDataException::jsonEncodingFailed('json'), SerializerCode::UnencodableData, Validation::class, 'The format "json" cannot encode the supplied data as JSON.'];
         yield 'jsonNotUtf8' => [static fn(): Throwable => UnencodableDataException::jsonNotUtf8(format: 'json', path: 'name'), SerializerCode::UnencodableData, Validation::class, 'The format "json" cannot hold a string or key that is not UTF-8 at "name".'];
         yield 'canonicalIntegerInexact' => [static fn(): Throwable => UnencodableDataException::canonicalIntegerInexact(format: 'canonical_json', path: 'id'), SerializerCode::UnencodableData, Validation::class, 'The format "canonical_json" cannot hold an integer whose digits a double does not keep (write it as a string) at "id".'];
         yield 'nestsTooDeep' => [static fn(): Throwable => UnencodableDataException::nestsTooDeep(format: 'json', path: 'a', depth: 2), SerializerCode::UnencodableData, Validation::class, 'The format "json" cannot hold nesting deeper than the depth limit (2) at "a".'];
@@ -155,6 +156,7 @@ final class ExceptionsTest extends TestCase
         yield 'csvRecordMissesAKey' => [static fn(): Throwable => UnencodableDataException::csvRecordMissesAKey(format: 'csv', path: '1.sku'), ['format' => 'csv', 'path' => '1.sku']];
         yield 'csvRecordHasOtherKeys' => [static fn(): Throwable => UnencodableDataException::csvRecordHasOtherKeys(format: 'csv', path: '1'), ['format' => 'csv', 'path' => '1']];
         yield 'csvNestedArray' => [static fn(): Throwable => UnencodableDataException::csvNestedArray(format: 'csv', path: '0.items'), ['format' => 'csv', 'path' => '0.items']];
+        yield 'jsonEncodingFailed' => [static fn(): Throwable => UnencodableDataException::jsonEncodingFailed('json'), ['format' => 'json']];
         yield 'jsonNotUtf8' => [static fn(): Throwable => UnencodableDataException::jsonNotUtf8(format: 'json', path: 'name'), ['format' => 'json', 'path' => 'name']];
         yield 'canonicalIntegerInexact' => [static fn(): Throwable => UnencodableDataException::canonicalIntegerInexact(format: 'canonical_json', path: 'id'), ['format' => 'canonical_json', 'path' => 'id']];
         yield 'nestsTooDeep' => [static fn(): Throwable => UnencodableDataException::nestsTooDeep(format: 'json', path: 'a', depth: 2), ['format' => 'json', 'path' => 'a', 'depth' => 2]];
@@ -239,6 +241,9 @@ final class ExceptionsTest extends TestCase
     {
         $cause = new LogicException('cause');
 
+        self::assertSame($cause, UnencodableDataException::jsonEncodingFailed(format: 'json', previous: $cause)->getPrevious());
+        self::assertSame($cause, UnencodableDataException::referenceCycle(format: 'json', path: '', previous: $cause)->getPrevious());
+        self::assertSame($cause, UnencodableDataException::nestsTooDeep(format: 'json', path: '', depth: 1, previous: $cause)->getPrevious());
         self::assertSame($cause, UnencodableDataException::jsonNotUtf8(format: 'json', path: 'a', previous: $cause)->getPrevious());
         self::assertSame($cause, MalformedPayloadException::jsonNotParsable(format: 'json', previous: $cause)->getPrevious());
         self::assertSame($cause, PayloadMismatchException::doesNotFit(path: 'a', property: 'A::$a', type: 'int', previous: $cause)->getPrevious());

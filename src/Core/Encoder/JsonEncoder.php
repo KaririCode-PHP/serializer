@@ -79,9 +79,14 @@ final readonly class JsonEncoder implements Encoder
         try {
             return (string) json_encode(value: $data, flags: $flags | JSON_THROW_ON_ERROR, depth: self::depth($context));
         } catch (JsonException $error) {
-            // The engine leaves only plain data within the depth limit, so
-            // what json_encode() can still refuse is a string or key that is not UTF-8.
-            throw UnencodableDataException::jsonNotUtf8(format: $context->format, path: PlainData::firstInvalidUtf8(data: $data, depth: self::depth($context)) ?? '', previous: $error);
+            // The engine normally receives checked plain data. Public
+            // encoder calls can also fail for reasons other than UTF-8.
+            throw match ($error->getCode()) {
+                JSON_ERROR_UTF8 => UnencodableDataException::jsonNotUtf8(format: $context->format, path: PlainData::firstInvalidUtf8(data: $data, depth: self::depth($context)) ?? '', previous: $error),
+                JSON_ERROR_RECURSION => UnencodableDataException::referenceCycle(format: $context->format, path: '', previous: $error),
+                JSON_ERROR_DEPTH => UnencodableDataException::nestsTooDeep(format: $context->format, path: '', depth: self::depth($context), previous: $error),
+                default => UnencodableDataException::jsonEncodingFailed(format: $context->format, previous: $error),
+            };
         }
     }
 

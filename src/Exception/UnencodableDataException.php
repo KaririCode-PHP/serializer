@@ -116,11 +116,12 @@ final class UnencodableDataException extends ValidationBase implements Serialize
         );
     }
 
-    public static function nestsTooDeep(string $format, string $path, int $depth): self
+    public static function nestsTooDeep(string $format, string $path, int $depth, ?Throwable $previous = null): self
     {
         return new self(
             message: 'The format ' . self::quote($format) . ' cannot hold ' . "nesting deeper than the depth limit ({$depth}) at " . self::where($path) . '.',
             details: new UnencodableDataDetails(format: $format, path: $path, depth: $depth),
+            previous: $previous,
         );
     }
 
@@ -156,11 +157,12 @@ final class UnencodableDataException extends ValidationBase implements Serialize
         );
     }
 
-    public static function referenceCycle(string $format, string $path): self
+    public static function referenceCycle(string $format, string $path, ?Throwable $previous = null): self
     {
         return new self(
             message: 'The format ' . self::quote($format) . ' cannot hold ' . 'a reference cycle at ' . self::where($path) . '.',
             details: new UnencodableDataDetails(format: $format, path: $path),
+            previous: $previous,
         );
     }
 
@@ -217,6 +219,15 @@ final class UnencodableDataException extends ValidationBase implements Serialize
         return new self(
             message: 'The format ' . self::quote($format) . ' cannot hold ' . 'a string or key that is not UTF-8 at ' . self::where($path) . '.',
             details: new UnencodableDataDetails(format: $format, path: $path),
+            previous: $previous,
+        );
+    }
+
+    public static function jsonEncodingFailed(string $format, ?Throwable $previous = null): self
+    {
+        return new self(
+            message: 'The format ' . self::quote($format) . ' cannot encode the supplied data as JSON.',
+            details: new UnencodableDataDetails(format: $format, path: ''),
             previous: $previous,
         );
     }

@@ -89,7 +89,11 @@ The UTF-8 diagnostic traversal, `PlainData::firstInvalidUtf8()`, follows
 the same array depth rule (default 512), including direct calls. It refuses
 an active array reference cycle before descending again; references reused
 in separate completed branches are allowed. JSON error diagnostics use the
-configured encoder depth. An invalid string or key still reports the first
+configured encoder depth. The native JSON error code selects the diagnostic:
+only a UTF-8 failure invokes the UTF-8 walk. Recursion and depth failures are
+refused at the root when the native codec supplies no path; other native
+encoding failures retain their original cause and a fixed diagnostic. An
+invalid string or key still reports the first
 path in traversal order. These controls prevent a failed JSON operation or
 direct diagnostic call from performing an unbounded recursive walk.
 

@@ -1,6 +1,6 @@
 # QD-V4100-COMPLIANCE: kariricode/serializer
 
-## Current candidate — 4.0.0 (unreleased, 2026-12-26)
+## Measured 4.0.0 candidate (unreleased, 2026-12-26)
 
 **Status: FAIL (admission incomplete).** The major version and removal of the
 exception migration allowances were approved by the maintainer. ADR-012
@@ -69,6 +69,33 @@ mandatory and unchanged.
 | G4 | PASS: declared levels; not a verification verdict |
 | G5 | OPEN: complete rule and antipattern disposition pending |
 | G6 | BLOCKED: current exact six-provider scan, ASVS disposition and dependency policy evidence pending |
+
+### Subsequent exact verification and diagnostic availability
+
+The mapped policy commit `079747b0374e6320cc4c0752e74c2ff5bac377a1`,
+tree `f0451a262ae6cf342dd88801028a53754706e1ad`, passed all three jobs
+in [CI 52003275106](https://github.com/KaririCode-PHP/serializer/actions/runs/52003275106)
+and the independently pinned six-provider
+[G6 52003362864](https://github.com/KaririCode-PHP/serializer/actions/runs/52003362864).
+Source archive SHA-256
+`56cafbc2cc9a6ebfcb87c2d24aeda6dd7d438ea2837fc02f54cd4fca222e5a1b`.
+All six providers complete, zero findings; 176 fail-closed tests, 442
+assertions; independent evidence verification passed with no reasons.
+The evidence ZIP SHA-256 is
+`bc37020546026b39954d2be78ec492ad475384cc57883f0bdd1c2033dd877b42`.
+The subsequent availability review found a public UTF-8 diagnostic cycle
+that could exhaust memory. It was reproduced in both the diagnostic
+and direct JSON encoder before correction. Local runtime revision
+`91afbb5a3cc2752b41db0c1d51590b92a0130d8b`, tree
+`9b71371f30838f0509abaf6cca7a5e7692b3f92d`, refused both with peak
+allocated memory 2 MiB in a subprocess limited to 16 MiB. The exact
+runtime passed 767 Xdebug tests / 31,637 assertions, 99.81% lines
+(1,057/1,059), 96.54% branches (949/983), MSI 97.81% (1,738 mutants,
+1,678 directly killed, 38 escaped, 17 errors, 5 timeouts) and both
+configured performance lanes (−1.37% OPcache, −5.17% JIT). A subsequent
+native JSON error-code correction is under validation and must have its
+own complete candidate evidence. Neither predecessor's results
+establish that final revision's admission.
 
 The following sections are **historical evidence for the earlier 3.4.0
 candidate**, not the current 4.0.0 verdict. In particular, the former

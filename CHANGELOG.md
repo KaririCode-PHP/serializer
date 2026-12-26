@@ -11,6 +11,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Bound UTF-8 error diagnostics, including direct public calls and failed
   JSON encoding of circular arrays, without changing the successful encode
   path. Track active array references and allow their reuse across siblings.
+  Distinguish native recursion, depth and other encoding failures from UTF-8
+  errors; preserve the native cause without attempting an unrelated walk.
 
 ### Breaking changes (4.0.0 candidate)
 

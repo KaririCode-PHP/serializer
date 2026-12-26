@@ -37,8 +37,51 @@ final class JsonEncoderTest extends TestCase
             (new JsonEncoder())->encode($cycle, new FormatContext(format: 'json', parameters: ['depth' => 2_147_483_647]));
             self::fail('The direct encoder accepted a reference cycle.');
         } catch (UnencodableDataException $error) {
-            self::assertSame('self.self', $error->path);
+            self::assertSame('', $error->path);
             self::assertNull($error->depth);
+            self::assertSame(JSON_ERROR_RECURSION, $error->getPrevious()?->getCode());
+            self::assertStringContainsString('reference cycle', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function nativeJsonDepthFailureIsNotClassifiedAsUtf8(): void
+    {
+        try {
+            (new JsonEncoder())->encode(['a' => ['b']], new FormatContext(format: 'json', parameters: ['depth' => 1]));
+            self::fail('The direct encoder accepted excess depth.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('', $error->path);
+            self::assertSame(1, $error->depth);
+            self::assertSame(JSON_ERROR_DEPTH, $error->getPrevious()?->getCode());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function otherNativeJsonFailureIsNotClassifiedAsUtf8(): void
+    {
+        try {
+            (new JsonEncoder())->encode(['number' => INF], new FormatContext('json'));
+            self::fail('The direct encoder accepted a non-finite number.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('', $error->path);
+            self::assertSame(JSON_ERROR_INF_OR_NAN, $error->getPrevious()?->getCode());
+            self::assertStringContainsString('cannot encode the supplied data as JSON', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function nativeUtf8FailureKeepsTheSpecificPathAndCause(): void
+    {
+        try {
+            (new JsonEncoder())->encode(['a' => ["\xFF"]], new FormatContext(format: 'json', parameters: ['depth' => 2]));
+            self::fail('The direct encoder accepted invalid UTF-8.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('a.0', $error->path);
+            self::assertSame(JSON_ERROR_UTF8, $error->getPrevious()?->getCode());
         }
     }
 
