@@ -2,9 +2,10 @@
 
 ## Status
 
-Accepted in principle by the maintainer on 2026-12-25. This document defines
-an additive contract for a future implementation; no runtime capability,
-admission or release is asserted.
+Accepted by the maintainer on 2026-12-25. The additive API is implemented
+on the main branch (PR #18, commit `785c2a01d157df4b8453a850ebc91971fcbb9939`).
+It remains unreleased. The integration and its CI do not establish security
+admission, consumer conformance, or a signed release.
 
 ## Date
 
