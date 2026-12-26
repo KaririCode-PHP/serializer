@@ -41,6 +41,8 @@ use KaririCode\Serializer\ValueObject\ObservedJson;
  */
 final class StrictJsonReader
 {
+    private const array CONTAINER_CLOSERS = ['{' => '}', '[' => ']'];
+
     private int $position = 0;
 
     private function __construct(
@@ -125,29 +127,41 @@ final class StrictJsonReader
      */
     private function container(): JsonObject|array
     {
-        $frame = $this->openContainer();
+        $closing = $this->openContainer();
+        /** @var array<array-key, mixed> $members */
+        $members = [];
+        /** @var list<array{'}'|']', array<array-key, mixed>, ?string}> $parents */
         $parents = [];
 
         while (true) {
-            if ($this->closes($frame->closingBracket)) {
-                $value = $frame->complete();
+            if ($this->closes($closing)) {
+                $value = '}' === $closing ? new JsonObject($members) : array_values($members);
                 if ([] === $parents) {
                     return $value;
                 }
 
-                $frame = array_pop($parents);
-                $this->place($frame, $value);
-                continue;
+                [$closing, $members, $name] = array_pop($parents);
+            } else {
+                $name = $this->beginChild($closing, $members);
+                $opening = $this->json[$this->position];
+                if (isset(self::CONTAINER_CLOSERS[$opening])) {
+                    $parents[] = [$closing, $members, $name];
+                    ++$this->position;
+                    $closing = self::CONTAINER_CLOSERS[$opening];
+                    $members = [];
+                    continue;
+                }
+
+                $value = $this->scalar();
             }
 
-            $this->beginChild($frame);
-            if ($this->startsContainer()) {
-                $parents[] = $frame;
-                $frame = $this->openContainer();
-                continue;
+            if (null === $name) {
+                $members[] = $value;
+            } else {
+                $members[$name] = $value;
             }
 
-            $this->place($frame, $this->scalar());
+            $this->observations?->leave();
         }
     }
 
@@ -158,19 +172,23 @@ final class StrictJsonReader
         return '{' === $character || '[' === $character;
     }
 
-    private function openContainer(): JsonContainerFrame
+    /** @return '}'|']' */
+    private function openContainer(): string
     {
-        $closingBracket = '{' === $this->json[$this->position++] ? '}' : ']';
-
-        return new JsonContainerFrame($closingBracket);
+        return '{' === $this->json[$this->position++] ? '}' : ']';
     }
 
-    private function beginChild(JsonContainerFrame $frame): void
+    /**
+     * @param '}'|']' $closing
+     * @param array<array-key, mixed> $members
+     */
+    private function beginChild(string $closing, array $members): ?string
     {
-        if ('}' === $frame->closingBracket) {
+        $name = null;
+        if ('}' === $closing) {
             $offset = $this->position;
             $name = $this->text();
-            if (!$frame->beginMember($name)) {
+            if (array_key_exists($name, $members)) {
                 throw MalformedPayloadException::jsonRepeatsAName(format: $this->format, offset: $offset);
             }
 
@@ -178,15 +196,10 @@ final class StrictJsonReader
             ++$this->position; // the colon
         }
 
-        $this->observations?->enter($frame->segment());
+        $this->observations?->enter($name ?? count($members));
         $this->skipSpace();
-    }
 
-    /** @param JsonObject|list<mixed>|string|int|float|bool|null $value */
-    private function place(JsonContainerFrame $frame, JsonObject|array|string|int|float|bool|null $value): void
-    {
-        $frame->append($value);
-        $this->observations?->leave();
+        return $name;
     }
 
     private function scalar(): string|int|float|bool|null
