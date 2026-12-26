@@ -1,5 +1,84 @@
 # QD-V4100-COMPLIANCE: kariricode/serializer
 
+## Current candidate — 4.0.0 (unreleased, 2026-12-26)
+
+**Status: FAIL (admission incomplete).** The major version and removal of the
+exception migration allowances were approved by the maintainer. ADR-012
+assigns ten codes to ten final exception classes, removes the seven deprecated
+public constructors and three legacy factory methods, and makes all diagnostic
+fields natively readonly. The candidate is not yet a released artifact.
+
+Measured local runtime revision:
+`8049807e96ed79b28f8b3ded00442c6b71574979`, complete tree
+`ea35a975d9691ffa228c0b015f855fe33d824a03`. The published predecessor
+`37851188e8afb47cf13646fb518a740e539af979` passed its three CI jobs
+([run 52001855688](https://github.com/KaririCode-PHP/serializer/actions/runs/52001855688)).
+The current record will be checked on the new exact remote candidate,
+including the documentation and policy changes; evidence for an older
+revision does not establish its admission.
+
+Target: signed Specification 4.10.0, ARFA 1.3 Core, ASVS 5.0 L2.
+Toolchain: admitted DevKit 1.13.0, PHAR SHA-256
+`5594bcd8dcb01f74155a41282680096c3c578caeeb72477f6441706279d9bbed`;
+PHP 8.4.29. Lock digests are unchanged from the historical record below.
+
+| §29.1 check | Command and threshold | Exact runtime result |
+|---|---|---|
+| Static analysis | `kcode quality`, PHPStan max, zero errors | PASS |
+| Code style | `kcode quality`, @PER-CS3x0 | PASS |
+| Complexity | `kcode complexity src tools/complexity-baseline.json`, §13 | PASS; 236 methods, zero breaches |
+| Algorithmic cost | `kcode perf:audit`, zero findings | PASS; 52 files |
+| Instruction counts | `kcode perf:cachegrind`, unchanged 1% tolerance | PASS; OPcache 157,414,411 (−1.37%); JIT 121,341,429 (−5.16%); PHP 8.4.29 / Valgrind 3.24.0 |
+| All suites | `kcode quality`, `kcode test --path-coverage` | PASS; 762 tests / 31,623 assertions under real Xdebug |
+| Coverage | §19.5, 90% domain / 80% overall | PASS; 1,043/1,045 lines (99.81%), 942/976 branches (96.52%) |
+| Mutation | `kcode run infection`, MSI and covered MSI ≥80% | PASS; 1,724 generated, 1,667 direct kills, 36 escaped, 16 errors, 5 timeouts, 0 uncovered/skipped/ignored; MSI 97.91%, MCC 100%. Errors and timeouts remain distinct, not direct kills. |
+| Conformance | `kcode quality`, §29.2 suite | PASS (executed suite); complete current-rule disposition pending |
+| Type coverage | `kcode quality`, Psalm level 1 | PASS |
+| Security | §24, all six applicable providers and evidence integrity | BLOCKED for current revision pending exact G6; predecessor independently verified, as below |
+
+The independent G6 pilot's [run 52002156136](https://github.com/KaririCode-PHP/serializer/actions/runs/52002156136)
+verified the predecessor `37851188` and its archive SHA-256
+`872f650a02296060dca1936934322b625909d9d42a163924748ca55ebe1b0628`.
+All six providers completed with zero findings, 176 fail-closed tests
+(442 assertions) passed, and the evidence verifier returned a valid passing
+decision without reasons. Artifact digest
+`80d2b272ccba5f7405834ae39741b2399d82a62d7317e0035e822f5ee3a23ea4`.
+It is evidence for that predecessor only. The owner also approved internal
+dependency remediation targets, documented in [SECURITY.md](../../SECURITY.md);
+current candidate audit and deadline verification remain required.
+
+Differential exception-context checks: 165 cases across 55 named constructors
+preserved public field values, messages, enum codes and previous exceptions
+between the two major-version candidates; matching JSON SHA-256
+`d3944b653eb0348cc0e467075bb4d950a29dedd324f7e68a579aa538ff154b5a`.
+Candidate-source substitution in the four AI consumers ran 2,293 tests
+successfully on their then-current source; this is not Composer release
+admission or a migration of their constraints.
+
+Supplementary gates: Spec check 7 pass, one existing manifest-version
+warning; docs examples 49 pass, two explicitly illustrative; automated
+documentation and secret scan pass. The maintainer accepted the separately
+measured CanonicalJson residual cost; the formal configured lane remains
+mandatory and unchanged.
+
+| Gate | Current disposition |
+|---|---|
+| G1 | BLOCKED: exact security evidence and final complete conformance verification pending |
+| G2 | OPEN: human C1–C5 review, never inferred from automated results |
+| G3 | OPEN: independent no-P0 manual review |
+| G4 | PASS: declared levels; not a verification verdict |
+| G5 | OPEN: complete rule and antipattern disposition pending |
+| G6 | BLOCKED: current exact six-provider scan, ASVS disposition and dependency policy evidence pending |
+
+The following sections are **historical evidence for the earlier 3.4.0
+candidate**, not the current 4.0.0 verdict. In particular, the former
+CanonicalJson maintainer-decision blocker was resolved; its measured cost
+remains recorded. No release, merge or tag is authorized by these records.
+
+---
+
+## Historical candidate evidence
+
 **Status: FAIL (release admission incomplete).** This is a draft candidate
 quality record, not a release certificate. The automated gate set required by
 Specification 4.10.0 §29.3 is not wholly established. A passing individual

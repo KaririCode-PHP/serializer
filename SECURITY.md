@@ -113,6 +113,33 @@ Level 2 is the target. The controls above map to these tests:
 
 ## Supply Chain
 
+### Internal dependency remediation
+
+The maintainer approved the following internal policy on 2026-12-26.
+It covers runtime and locked engineering dependencies, including
+transitive dependencies and the tools used to produce release evidence.
+
+| Risk | Maximum remediation target |
+|---|---:|
+| Critical or actively exploited | Mitigate within 24 hours |
+| High | 7 calendar days |
+| Medium | 30 calendar days |
+| Low | 90 calendar days |
+
+Start the clock at identification of an applicable vulnerability. Record the
+advisory, severity, applicability, affected locked versions, detection date,
+owner, mitigation and remediation evidence. Where a fix is unavailable,
+document the blocking condition and temporary mitigation; unresolved risk is
+not a passing admission control. Review available dependency updates and
+advisories at least every 30 days and before release. Record the review date,
+lock digests, audit results and planned updates; a clean point-in-time audit
+does not establish compliance with historical deadlines.
+
+These are internal engineering targets, not a public service-level promise.
+They do not supersede Specification §24 or authorize release with a failed
+security gate. This policy implements the documentation requirement of
+ASVS 5.0 V15.1.1; V15.2.1 requires separate evidence against these dates.
+
 - Runtime dependencies are `kariricode/contract` and
   `kariricode/exception`, plus the dom, libxml and mbstring extensions;
   `kariricode/property-inspector` is suggested. No network, file or
