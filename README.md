@@ -287,6 +287,10 @@ $input = $serializer->hydrate($validatedArray, new CustomerInput());
   backed enum property takes the value of a case. XML, CSV and query
   strings read strings only, so their DTOs declare strings or convert
   first (kariricode/transformer).
+- A Runtime failure of the property change applier after the type check
+  throws `PropertyApplicationException` (SER_3524), retaining its cause;
+  it is not a client payload failure. Other hook exception families
+  propagate unchanged.
 - A nested DTO is filled when the target holds an instance of it; lists
   of DTOs stay arrays.
 - The target's declarations are read from its class, so it may be an
@@ -369,6 +373,7 @@ SER 3500–3599:
 | 3521 | UnencodableDataException | Validation | data the format cannot hold, with its path |
 | 3522 | MalformedPayloadException | Protocol | a payload that breaks its format's grammar |
 | 3523 | PayloadMismatchException | Validation | a payload value that does not fit its property |
+| 3524 | PropertyApplicationException | Runtime | a property applier fails after the value fits |
 | 3540 | ConfigurationException | Configuration | a container binding of the wrong type |
 | 3560 | UnsupportedInputException | Validation | a processor received the wrong type |
 

@@ -11,6 +11,7 @@ use KaririCode\Contract\Inspection\PropertyInspector;
 use KaririCode\Serializer\Attribute\Serialize;
 use KaririCode\Serializer\Exception\InvalidAttributeException;
 use KaririCode\Serializer\Exception\PayloadMismatchException;
+use KaririCode\Serializer\Exception\PropertyApplicationException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use KaririCode\Serializer\Core\Result\SerializationResult;
 use ReflectionProperty;
@@ -37,7 +38,9 @@ use UnitEnum;
  * Preconditions: the object's class declares at least one #[Serialize]
  * property, or InvalidAttributeException is thrown. A value must fit its
  * property without coercion (PropertyType; a backed enum property takes
- * a case's value) or PayloadMismatchException names the payload path; a
+ * a case's value) or PayloadMismatchException names the payload path.
+ * A Runtime failure in the applier raises PropertyApplicationException
+ * with its cause; other hook exception families propagate unchanged. A
  * nested object is filled when the target holds one; payload keys no
  * declared property maps to are ignored. An object to serialize has its
  * declared properties initialized (the inspector refuses others).
@@ -338,12 +341,14 @@ final readonly class AttributeSerializer
     {
         $fit = PropertyType::fit(new ReflectionProperty($target, $property), $value);
 
+        if (!$fit[0]) {
+            throw PayloadMismatchException::doesNotFit(path: $path, property: $target::class . '::$' . $property, type: get_debug_type($value));
+        }
+
         try {
-            return $fit[0]
-                ? $this->applier->applyChanges($target, [$property => $fit[1]])
-                : throw PayloadMismatchException::doesNotFit(path: $path, property: $target::class . '::$' . $property, type: get_debug_type($value));
+            return $this->applier->applyChanges($target, [$property => $fit[1]]);
         } catch (Runtime $rejected) {
-            throw PayloadMismatchException::doesNotFit(path: $path, property: $target::class . '::$' . $property, type: get_debug_type($value), previous: $rejected);
+            throw PropertyApplicationException::failed(path: $path, property: $target::class . '::$' . $property, previous: $rejected);
         }
     }
 }

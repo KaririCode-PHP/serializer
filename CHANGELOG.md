@@ -23,6 +23,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   parameter failures retain `InvalidFormatException`. Diagnostic fields are
   native readonly, with their existing public types and values preserved.
 
+- Classify property applier Runtime failures as `PropertyApplicationException`
+  (SER_3524), preserving the original cause. `PayloadMismatchException`
+  (SER_3523) remains for proven input incompatibility.
+
 - Traverse strict JSON with explicit container frames instead of recursive PHP
   calls, preserving the declared depth, decoded values, original number
   observations and all existing refusals.

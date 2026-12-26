@@ -49,6 +49,7 @@ enum SerializerCode: int implements ErrorCode
     case UnencodableData = 3521;
     case MalformedPayload = 3522;
     case PayloadMismatch = 3523;
+    case PropertyApplicationFailure = 3524;
     case InvalidBinding = 3540;
     case UnsupportedInput = 3560;
 

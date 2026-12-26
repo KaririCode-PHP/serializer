@@ -177,4 +177,6 @@ ASVS 5.0 V15.1.1; V15.2.1 requires separate evidence against these dates.
   `InvalidAttributeException` as bugs
   in the setup, `MalformedPayloadException` as a 400 and
   `UnencodableDataException` and `PayloadMismatchException` as data that
-  breaks a rule.
+  breaks a rule. Treat `PropertyApplicationException` (SER_3524) as a
+  Runtime failure, not a client error. Preserve its cause for protected
+  diagnostics; never expose the dependency exception to the client.

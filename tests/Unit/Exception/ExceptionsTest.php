@@ -16,6 +16,7 @@ use KaririCode\Serializer\Exception\InvalidFormatNameException;
 use KaririCode\Serializer\Exception\UnknownFormatException;
 use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\PayloadMismatchException;
+use KaririCode\Serializer\Exception\PropertyApplicationException;
 use KaririCode\Serializer\Exception\SerializerCode;
 use KaririCode\Serializer\Exception\SerializerException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
@@ -40,6 +41,7 @@ use Throwable;
 #[CoversClass(UnencodableDataException::class)]
 #[CoversClass(MalformedPayloadException::class)]
 #[CoversClass(PayloadMismatchException::class)]
+#[CoversClass(PropertyApplicationException::class)]
 #[CoversClass(ConfigurationException::class)]
 #[CoversClass(UnsupportedInputException::class)]
 final class ExceptionsTest extends TestCase
@@ -166,6 +168,7 @@ final class ExceptionsTest extends TestCase
         yield 'undeclared' => [static fn(): Throwable => InvalidAttributeException::undeclared('App\\Dto'), ['class' => 'App\\Dto']];
         yield 'duplicateName' => [static fn(): Throwable => InvalidAttributeException::duplicateName(class: 'App\\Dto', name: 'id'), ['class' => 'App\\Dto', 'name' => 'id']];
         yield 'doesNotFit' => [static fn(): Throwable => PayloadMismatchException::doesNotFit(path: 'age', property: 'App\\Dto::$age', type: 'string'), ['path' => 'age', 'property' => 'App\\Dto::$age', 'givenType' => 'string']];
+        yield 'propertyApplication' => [static fn(): Throwable => PropertyApplicationException::failed('age', 'Dto::$age', new LogicException('cause')), ['path' => 'age', 'property' => 'Dto::$age']];
         yield 'invalidBinding' => [static fn(): Throwable => ConfigurationException::invalidBinding(id: 'App\\Service', type: 'array'), ['serviceId' => 'App\\Service', 'resolvedType' => 'array']];
         yield 'notAnArray' => [static fn(): Throwable => UnsupportedInputException::notAnArray('string'), ['givenType' => 'string']];
         yield 'notAString' => [static fn(): Throwable => UnsupportedInputException::notAString('array'), ['givenType' => 'array']];
@@ -212,7 +215,7 @@ final class ExceptionsTest extends TestCase
     #[Test]
     public function theConcreteConstructorsArePrivateAndDoNotAcceptACode(): void
     {
-        foreach ([ConfigurationException::class, InvalidAttributeException::class, InvalidFormatException::class, MalformedPayloadException::class, PayloadMismatchException::class, UnencodableDataException::class, UnsupportedInputException::class, DuplicateFormatException::class, InvalidFormatNameException::class, UnknownFormatException::class] as $class) {
+        foreach ([ConfigurationException::class, InvalidAttributeException::class, InvalidFormatException::class, MalformedPayloadException::class, PayloadMismatchException::class, PropertyApplicationException::class, UnencodableDataException::class, UnsupportedInputException::class, DuplicateFormatException::class, InvalidFormatNameException::class, UnknownFormatException::class] as $class) {
             $constructor = new \ReflectionMethod($class, '__construct');
             self::assertTrue($constructor->isPrivate(), $class);
             self::assertSame('message', $constructor->getParameters()[0]->getName(), $class);
@@ -240,6 +243,10 @@ final class ExceptionsTest extends TestCase
     public function causesAreKeptAsPrevious(): void
     {
         $cause = new LogicException('cause');
+        $application = PropertyApplicationException::failed("a\nb", 'Dto::$age', $cause);
+        self::assertSame(SerializerCode::PropertyApplicationFailure, $application->errorCode);
+        self::assertSame('[SER_3524] The property applier failed for "Dto::$age" at "a\nb".', $application->getMessage());
+        self::assertSame($cause, $application->getPrevious());
 
         self::assertSame($cause, UnencodableDataException::jsonEncodingFailed(format: 'json', previous: $cause)->getPrevious());
         self::assertSame($cause, UnencodableDataException::referenceCycle(format: 'json', path: '', previous: $cause)->getPrevious());

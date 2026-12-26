@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Tests\Unit\Core;
 
+use KaririCode\Contract\Inspection\PropertyChangeApplier;
+use KaririCode\Exception\Category;
 use KaririCode\Serializer\Attribute\Serialize;
 use KaririCode\Serializer\Core\AttributeSerializer;
 use KaririCode\Serializer\Core\PropertyType;
@@ -12,6 +14,8 @@ use KaririCode\Serializer\Core\SerializerEngine;
 use KaririCode\Serializer\Exception\InvalidAttributeException;
 use KaririCode\Serializer\Exception\InvalidFormatException;
 use KaririCode\Serializer\Exception\PayloadMismatchException;
+use KaririCode\Serializer\Exception\PropertyApplicationException;
+use KaririCode\Serializer\Exception\SerializerCode;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use KaririCode\Serializer\Tests\Support\Address;
 use KaririCode\Serializer\Tests\Support\Customer;
@@ -562,17 +566,86 @@ final class AttributeSerializerTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
-    public function aValueTheApplierRejectsThrowsAMismatch(): void
+    public function aRuntimeFailureFromASetHookKeepsItsCause(): void
     {
         try {
             $this->serializer->hydrate(['quantity' => -1], new Guarded());
             self::fail('no exception');
-        } catch (PayloadMismatchException $error) {
-            self::assertSame('[SER_3523] The value at "quantity" does not fit "' . str_replace('\\', '\\\\', Guarded::class) . '::$quantity" (int given).', $error->getMessage());
+        } catch (PropertyApplicationException $error) {
+            self::assertSame('[SER_3524] The property applier failed for "' . str_replace('\\', '\\\\', Guarded::class) . '::$quantity" at "quantity".', $error->getMessage());
             self::assertInstanceOf(RejectedChange::class, $error->getPrevious());
+            self::assertInstanceOf(\ValueError::class, $error->getPrevious()->getPrevious());
         }
 
         self::assertSame(5, $this->serializer->hydrate(['quantity' => 5], new Guarded())->quantity);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function anApplierFailureIsNotAClientFault(): void
+    {
+        $cause = new RejectedChange('private diagnostic');
+        $applier = new class ($cause) implements PropertyChangeApplier {
+            public function __construct(private readonly RejectedChange $cause) {}
+
+            public function applyChanges(object $object, array $changes): object
+            {
+                throw $this->cause;
+            }
+        };
+        $serializer = new AttributeSerializer(engine: new SerializerEngine(), inspector: $this->inspector, applier: $applier);
+        $target = new Guarded();
+
+        try {
+            $serializer->hydrate(['quantity' => 5], $target);
+            self::fail('no exception');
+        } catch (PropertyApplicationException $error) {
+            self::assertSame(SerializerCode::PropertyApplicationFailure, $error->errorCode);
+            self::assertSame('quantity', $error->path);
+            self::assertSame(Guarded::class . '::$quantity', $error->property);
+            self::assertFalse(Category::Runtime->isClientFault());
+            self::assertSame(Category::Runtime, Category::of($error));
+            self::assertSame($cause, $error->getPrevious());
+            self::assertStringNotContainsString('private diagnostic', $error->getMessage());
+        }
+
+        self::assertSame(1, $target->quantity);
+
+        try {
+            $serializer->hydrate(['quantity' => '5'], $target);
+            self::fail('no exception');
+        } catch (PayloadMismatchException $error) {
+            self::assertSame(Category::Validation, Category::of($error));
+            self::assertTrue(Category::Validation->isClientFault());
+            self::assertNull($error->getPrevious());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aDomainValidationExceptionFromASetHookPropagatesUnchanged(): void
+    {
+        $cause = PayloadMismatchException::doesNotFit('quantity', 'Dto::$quantity', 'int');
+        $target = new class ($cause) {
+            public function __construct(private readonly PayloadMismatchException $cause) {}
+
+            #[Serialize]
+            public int $quantity = 1 {
+                set {
+                    $this->quantity = $value < 5 ? $value : throw $this->cause;
+                }
+            }
+        };
+
+        try {
+            $this->serializer->hydrate(['quantity' => 5], $target);
+            self::fail('no exception');
+        } catch (PayloadMismatchException $error) {
+            self::assertSame($cause, $error);
+            self::assertSame(Category::Validation, Category::of($error));
+        }
+
+        self::assertSame(1, $target->quantity);
     }
 
     #[Test]

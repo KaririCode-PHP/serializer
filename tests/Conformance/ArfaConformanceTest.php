@@ -40,7 +40,7 @@ final class ArfaConformanceTest extends TestCase
     private const array FAMILIES = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Runtime::class];
 
     /** The concrete exceptions of the package, each built by named constructors only. */
-    private const array EXCEPTIONS = ['ConfigurationException', 'DuplicateFormatException', 'InvalidAttributeException', 'InvalidFormatException', 'InvalidFormatNameException', 'MalformedPayloadException', 'PayloadMismatchException', 'UnencodableDataException', 'UnknownFormatException', 'UnsupportedInputException'];
+    private const array EXCEPTIONS = ['ConfigurationException', 'DuplicateFormatException', 'InvalidAttributeException', 'InvalidFormatException', 'InvalidFormatNameException', 'MalformedPayloadException', 'PayloadMismatchException', 'PropertyApplicationException', 'UnencodableDataException', 'UnknownFormatException', 'UnsupportedInputException'];
 
     /**
      * Accepted deviation: the objects kariricode/contract's Inspection
@@ -489,7 +489,7 @@ final class ArfaConformanceTest extends TestCase
             $codes[$case->value] = $case->name;
         }
 
-        self::assertCount(10, $codes);
+        self::assertCount(11, $codes);
         self::assertSame('SER', SerializerCode::prefix());
         self::assertSame([self::ERROR_CODE_MIN, self::ERROR_CODE_MAX], [SerializerCode::block()->first, SerializerCode::block()->last]);
     }
