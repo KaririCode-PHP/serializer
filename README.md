@@ -407,7 +407,7 @@ The gates run through KaririCode Devkit (`kcode`); see
 
 ## Compatibility
 
-The 42 public types tagged `@api` are covered: within 3.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
+Types tagged `@api` are covered by the compatibility promise within each major version: releases neither remove or rename covered elements nor break their signatures or documented exception contracts (KaririCode Specification 4.10.0 §32.3). Types tagged `@internal` carry no compatibility promise; any `@experimental` type may change in a minor release with upgrade notes. [ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) describes the breaking changes in the unreleased 4.0.0 candidate. Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
 
 ## Development
 

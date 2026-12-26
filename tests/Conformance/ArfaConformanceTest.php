@@ -147,6 +147,109 @@ final class ArfaConformanceTest extends TestCase
     // ── Types ────────────────────────────────────────────────────────────
 
     #[Test]
+    public function eachPublishedTypeDeclaresExactlyOneCompatibilityTier(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            self::assertCount(1, self::compatibilityTiers(self::reflect($relative)), $relative);
+        }
+    }
+
+    #[Test]
+    public function stableTypesExposeOnlyStableOrNativeTypes(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            $type = self::reflect($relative);
+
+            if (self::compatibilityTiers($type) !== ['api']) {
+                continue;
+            }
+
+            self::assertStableParents($type);
+            self::assertStableSignatures($type);
+        }
+    }
+
+    /** @param ReflectionClass<object> $type
+     * @return list<string>
+     */
+    private static function compatibilityTiers(ReflectionClass $type): array
+    {
+        preg_match_all('/^\s*\*\s*@(api|internal|experimental)\s*$/m', (string) $type->getDocComment(), $matches);
+
+        return $matches[1];
+    }
+
+    /** @param ReflectionClass<object> $type */
+    private static function assertStableParents(ReflectionClass $type): void
+    {
+        $parents = $type->getInterfaces();
+        $parent = $type->getParentClass();
+
+        if ($parent !== false) {
+            $parents[] = $parent;
+        }
+
+        foreach ($parents as $ancestor) {
+            self::assertStableType($ancestor, $type->getName());
+        }
+    }
+
+    /** @param ReflectionClass<object> $type */
+    private static function assertStableSignatures(ReflectionClass $type): void
+    {
+        foreach ($type->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+            if ($method->getDeclaringClass()->getName() !== $type->getName()) {
+                continue;
+            }
+
+            $slot = $type->getName() . '::' . $method->getName();
+            self::assertStableSignatureType($method->getReturnType(), $slot);
+
+            foreach ($method->getParameters() as $parameter) {
+                self::assertStableSignatureType($parameter->getType(), $slot . '($' . $parameter->getName() . ')');
+            }
+        }
+
+        foreach ($type->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            if ($property->getDeclaringClass()->getName() === $type->getName()) {
+                self::assertStableSignatureType($property->getType(), $type->getName() . '::$' . $property->getName());
+            }
+        }
+    }
+
+    private static function assertStableSignatureType(?\ReflectionType $type, string $slot): void
+    {
+        if ($type instanceof \ReflectionUnionType || $type instanceof \ReflectionIntersectionType) {
+            foreach ($type->getTypes() as $part) {
+                self::assertStableSignatureType($part, $slot);
+            }
+
+            return;
+        }
+
+        if (!$type instanceof \ReflectionNamedType || $type->isBuiltin()) {
+            return;
+        }
+
+        $name = $type->getName();
+
+        if (in_array($name, ['self', 'static', 'parent'], true)) {
+            return;
+        }
+
+        self::assertTrue(class_exists($name) || interface_exists($name) || enum_exists($name), $slot . ': ' . $name);
+        self::assertStableType(new ReflectionClass($name), $slot);
+    }
+
+    /** @param ReflectionClass<object> $type */
+    private static function assertStableType(ReflectionClass $type, string $slot): void
+    {
+        if (!$type->isInternal()) {
+            self::assertSame(['api'], self::compatibilityTiers($type), $slot . ' exposes ' . $type->getName());
+        }
+    }
+
+    #[Test]
     public function concreteClassesAreFinal(): void
     {
         foreach (self::sourceFiles() as $relative => $code) {

@@ -503,6 +503,8 @@ final class SerializerEngineTest extends TestCase
     #[Group('fail-closed')]
     public function utf8DiagnosticUsesTheDefaultDepthAndCountsTheRoot(): void
     {
+        self::assertNull(PlainData::firstInvalidUtf8(data: ['root' => 'valid'], depth: 1));
+        self::assertSame('root', PlainData::firstInvalidUtf8(data: ['root' => "\xFF"], depth: 1));
         self::assertNull(PlainData::firstInvalidUtf8(self::nested(512)));
         self::assertNull(PlainData::firstInvalidUtf8(data: self::nested(513), depth: 513));
 
