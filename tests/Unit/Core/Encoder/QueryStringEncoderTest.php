@@ -101,6 +101,13 @@ final class QueryStringEncoderTest extends TestCase
         yield 'text after brackets is part of the name' => ['a[b]c=1', ['a[b]c' => '1']];
         yield 'numeric names become integer keys' => ['0=x&1=y&a[2]=z', [0 => 'x', 1 => 'y', 'a' => [2 => 'z']]];
         yield 'an empty name' => ['=x', ['' => 'x']];
+        yield 'negative key append and ordering' => ['a[-3]=x&a[]=y&a[]=z&a[01]=w&a[-3]=r', ['a' => [-3 => 'r', -2 => 'y', -1 => 'z', '01' => 'w']]];
+        yield 'named numeric replacement preserves order' => ['a[2]=x&a[01]=y&a[-1]=z&a[]=q&a[2]=r', ['a' => [2 => 'r', '01' => 'y', -1 => 'z', 3 => 'q']]];
+        yield 'plus and leading space differ from numeric key' => ['a[+1]=x&a[%2B1]=y&a[1]=z&a[]=q', ['a' => [' 1' => 'x', '+1' => 'y', 1 => 'z', 2 => 'q']]];
+        yield 'integer overflow remains string key' => ['a[9223372036854775808]=x&a[]=y', ['a' => ['9223372036854775808' => 'x', 0 => 'y']]];
+        yield 'nested explicit index and append share state' => ['a[1][x]=a&a[1][]=b&a[1][0]=c&a[1][]=d', ['a' => [1 => ['x' => 'a', 0 => 'c', 1 => 'd']]]];
+        yield 'append starts a fresh nested branch' => ['a[][2]=x&a[][2]=y', ['a' => [[2 => 'x'], [2 => 'y']]]];
+        yield 'scalar and array replace repeatedly' => ['a[b][c]=x&a[b]=y&a[b][]=z&a[b][0]=r', ['a' => ['b' => ['r']]]];
         yield 'nothing' => ['', []];
         yield 'invalid percent sequences kept' => ['a=%zz%', ['a' => '%zz%']];
         yield 'a question mark is part of the first name' => ['?a=1', ['?a' => '1']];
@@ -175,6 +182,41 @@ final class QueryStringEncoderTest extends TestCase
         $this->expectExceptionMessage('a name nests deeper than the depth limit (512)');
 
         $engine->deserialize('a' . str_repeat('[]', 512) . '=1', 'query_string');
+    }
+
+    #[Test]
+    public function configuredDeepNamedPathPreservesSiblingOrderAndReplacements(): void
+    {
+        $path = 'a' . str_repeat('[0][01]', 511);
+        $query = $path . '[first]=x&' . $path . '[second]=y&' . $path . '[first]=r';
+        $data = self::engine()->deserialize($query, 'query_string', ['depth' => 1024]);
+        self::assertIsArray($data);
+        $value = $data['a'];
+        for ($level = 0; $level < 511; ++$level) {
+            self::assertIsArray($value);
+            self::assertSame([0], array_keys($value));
+            $value = $value[0];
+            self::assertIsArray($value);
+            self::assertSame(['01'], array_keys($value));
+            $value = $value['01'];
+        }
+        self::assertSame(['first' => 'r', 'second' => 'y'], $value);
+    }
+
+    #[Test]
+    public function aDeepAppendChecksTheLargestKeyBeforeDescending(): void
+    {
+        $path = 'a' . str_repeat('[child]', 510);
+        $query = $path . '[' . PHP_INT_MAX . ']=x&' . $path . '[][x]=y';
+
+        try {
+            self::engine()->deserialize($query, 'query_string', ['depth' => 513]);
+            self::fail('Append beyond the largest integer key was accepted.');
+        } catch (MalformedPayloadException $exception) {
+            self::assertStringContainsString('a name appends past the largest integer key', $exception->getMessage());
+        }
+
+        self::assertSame(['ok' => ['fresh']], self::engine()->deserialize('ok[]=fresh', 'query_string'));
     }
 
     /**
