@@ -9,7 +9,7 @@ ADR-012 assigns ten existing codes to ten final exception classes; the
 subsequent ADR-003/004 refinement adds the distinct Runtime failure
 SER_3524. The candidate is not yet a released artifact. The six-provider
 scan is passing, but the [ASVS level 2 disposition](ASVS-V5-L2-DISPOSITION.md)
-contains two unresolved controls and the independent reviews remain open.
+contains one unresolved maintenance control and the independent reviews remain open.
 
 ## Earlier 4.0.0 candidate evidence
 
@@ -147,8 +147,7 @@ recomputed with no reasons for rejection. The fail-closed suite passed
 185 tests and 481 assertions. This establishes the automated scanner
 decision for the exact runtime, not the complete ASVS level or the release
 signature. Under §24.5 the current ASVS applicability and evidence review
-must still be completed, including dependency-remediation timing and
-availability boundaries. The maintainer independently reviewed the
+now includes the dated dependency-remediation and availability review; the abandoned engineering dependency remains separately blocked. The maintainer independently reviewed the
 incremental diff from `c989426` to `cc92f09` and verified syntax on
 PHP 8.4.23 without finding a defect; this is not a replacement for
 the full G2/G3 review.
@@ -156,6 +155,17 @@ the full G2/G3 review.
 Exact SBOM: 116 components (2 runtime, 114 toolchain), 217 dependency edges,
 no unresolved requirements. The [ASVS level 2 disposition](ASVS-V5-L2-DISPOSITION.md)
 records the component scope against all 253 level 1/2 requirements.
+
+The documentation-only candidate
+`41ecd540b573fcf8fc58f5dc14b2d4068e55f8fb`, tree
+`2b3bc0041ea287fff327adabf50a0ce0d9e232a7`, passed all three
+[CI jobs](https://github.com/KaririCode-PHP/serializer/actions/runs/52009255937).
+The independently pinned [G6 run 52009331475](https://github.com/KaririCode-PHP/serializer/actions/runs/52009331475)
+passed; artifact 17936275665, ZIP SHA-256
+`3491658c801d7aacd171a386e3d2c502a2179d1ae8d6e5e277a0e2655287de5e`.
+All entry hashes, source identity and independent evidence decision were
+verified. The [current G5 engineering disposition](CONFORMANCE-V4100-DISPOSITION.md)
+records the rule and antipattern review; independent acceptance is open.
 
 The above is evidence for the exact runtime tree; any subsequent
 documentation or source candidate requires verification of its own

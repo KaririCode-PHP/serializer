@@ -6,14 +6,13 @@ The scope is the Serializer PHP library, not the consuming deployment. The
 253 level 1/2 requirements are enumerated from the official ASVS 5.0 English
 catalog. A component PASS is bounded to the responsibility and evidence
 described. NOT_APPLICABLE means no such component responsibility; it does
-not waive the requirement for a consuming application. The two blocked items
-and independent reviewer acceptance remain open; this is not a release
+not waive the requirement for a consuming application. The dependency maintenance disposition and independent reviewer acceptance remain open; this is not a release
 certificate. The G6 scan and fail-closed tests are tied to the exact candidate
 in QD-V4100-COMPLIANCE.md.
 
 Source: [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0/5.0/en).
 
-Counts: 29 component PASS, 2 BLOCKED, 222 NOT_APPLICABLE.
+Counts: 30 component PASS, 1 BLOCKED, 222 NOT_APPLICABLE.
 
 ## Applicable controls
 
@@ -38,10 +37,10 @@ Counts: 29 component PASS, 2 BLOCKED, 222 NOT_APPLICABLE.
 | 13.1.1 | 2 | PASS | SECURITY.md supply-chain and threat model identify no runtime network/file/process access; dependencies and optional property inspector identified. |
 | 14.2.3 | 2 | PASS | No network clients or tracking; serializer outputs only to caller; XML external entities and networking refused by XmlEncoderTest. Application chooses recipients. |
 | 15.1.1 | 1 | PASS | SECURITY.md owner-approved internal remediation and update policy. |
-| 15.1.2 | 2 | PASS | Exact runtime SBOM (116 components, 217 edges, no unresolved requirements), pinned locks and independent two Composer audits. |
+| 15.1.2 | 2 | BLOCKED | Exact SBOM (116 components, 217 edges, no unresolved requirements), pinned locks and independent two Composer audits. Both runtime libraries are maintained, but one locked engineering dependency is abandoned; see DevKit issue 115. The inventory is complete, maintenance is not. |
 | 15.1.3 | 2 | PASS | SECURITY.md availability boundary documents depth, bytes, work, transport and concurrency responsibilities. |
-| 15.2.1 | 1 | BLOCKED | Both exact-candidate audits clean; a point-in-time scan does not establish historical remediation/update deadlines. Complete dated dependency review against the owner-approved policy. |
-| 15.2.2 | 2 | BLOCKED | ObservedJsonTest byte/work limits, depth and reference-cycle tests, XML restrictive parser, low-memory denial control. Full resource-limit applicability review still required for public untrusted formats and caller-owned byte/concurrency limits; do not infer deployment availability. |
+| 15.2.1 | 1 | PASS | Dated review, 2026-12-26, under the newly effective owner policy: both locked audits clean, no identified applicable advisory has exceeded a remediation target. Ordinary update candidates and the abandoned engineering dependency are recorded below. This establishes the current disposition, not historical compliance before the policy existed. |
+| 15.2.2 | 2 | PASS | Bounded component scope: observed JSON byte/work limits, strict depth and reference-cycle tests, XML restrictive parser, and the supplemental nine low-memory refusals plus two successful reuse controls below. Caller owns transport byte limits, CSV record limits and concurrent workload budgets; this is not deployment availability evidence. |
 | 15.2.3 | 2 | PASS | Exact git archive inventory and .gitattributes exclude tests, examples under docs, tools, development configs and CI. Consumer deploys without development packages. |
 | 15.3.1 | 1 | PASS | AttributeSerializerTest: only explicitly annotated fields and selected groups; plain arrays are explicitly selected by caller. |
 | 15.3.3 | 2 | PASS | AttributeSerializerTest and PropertyTypeTest: annotation, group and type checks before writing copied trusted target. |
@@ -96,8 +95,45 @@ Counts: 29 component PASS, 2 BLOCKED, 222 NOT_APPLICABLE.
 | 16.1.1, 16.2.1, 16.2.2, 16.2.3, 16.2.4, 16.3.1, 16.3.2, 16.3.3, 16.3.4, 16.4.2, 16.4.3, 16.5.2 | NOT_APPLICABLE | No logs, log transport, logging configuration, authentication or external-resource clients; the caller owns event handling and application logs. Diagnostic and fail-closed controls are covered separately. |
 | 17.1.1, 17.2.1, 17.2.2, 17.2.3, 17.2.4, 17.3.1, 17.3.2 | NOT_APPLICABLE | No WebRTC or real-time communication implementation. |
 
+## Dated dependency and resource review
+
+Review date: 2026-12-26. Candidate and lock digests are listed in the
+[exact runtime QD](QD-V4100-COMPLIANCE.md). Both locked Composer audits and
+both `composer outdated --locked --format=json` diagnostics completed
+with exit 0. The latter identified 44 update candidates: two runtime
+compatible updates (Contract 2.16.0 to 2.17.2 and Exception 2.1.10 to 2.2.2)
+and 42 engineering updates (19 compatible, 23 potentially major).
+These are recorded for separate compatibility and admission review, not
+an instruction to update the current candidate. The next routine review
+is due within 30 days and a review is required before release. The two
+outdated reports have SHA-256 digests
+`d471a8cbaaaa70e4e5a31cfedb13d5aad82bae2c86c9e194fff198646d139ee6` and
+`53361563168f7b44c3fd4388bdcb1138f6e06d016768423d079f89476dffca35`.
+
+The engineering dependency tomasvotruba/cognitive-complexity 1.2.0 is
+abandoned according to the package repository metadata. Its suggested
+successor is not equivalent: a controlled run with PHPStan 2.3.7 accepted
+a method scoring 16 where the existing rule rejects it. The maintenance
+finding is tracked in [DevKit issue 115](https://github.com/KaririCode-PHP/devkit/issues/115).
+The existing numeric gate remains active. No library or threshold was
+changed for this review. No known applicable vulnerability is reported;
+the maintenance status is separately BLOCKED under 15.1.2.
+
+Supplemental availability probe on the exact runtime, PHP 8.4.29 with
+16 MiB memory ceiling: nine expected refusals (UTF-8 reference cycle,
+direct JSON cycle, engine reference cycle, strict JSON depth, observed JSON
+depth, observed byte budget, observed work budget, query depth and XML
+entity expansion); two positive post-failure reuse controls. Peak memory
+was 4 MiB and all refusals completed within 4.7 ms in this environment.
+This complements the DevKit suite, not replaces it. The source and output
+SHA-256 digests are
+`7758fc9076436e13f071578ac8fe589aca6dc6b05b70beeab8ac75bae5094bfd` and
+`348101c23386efd60d21f36c4324d40b138f959b9059e41dab4060ed590b8a7a`.
+The in-memory public formats do not own HTTP ingress, request rates, CSV
+record budgets or process scheduling; application limits remain mandatory.
+No availability guarantee for a consuming deployment is inferred.
+
 ## Open evidence
 
-- 15.2.1: Complete the dated lock/dependency review under the approved policy.
-- 15.2.2: Complete adversarial resource and deployment-boundary disposition.
+- 15.1.2: Resolve the abandoned locked engineering dependency under DevKit issue 115, without weakening cognitive-complexity enforcement.
 - Independent G2/G3 and current G5 review; no admission inferred from this map.
