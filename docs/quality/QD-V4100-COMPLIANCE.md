@@ -35,7 +35,7 @@ following results concern the exact tested runtime tree.
 | Algorithmic cost | `kcode perf:audit` | 0 findings outside baseline | 45 files, 0 findings | PASS |
 | Instruction counts | `kcode perf:cachegrind` | Every configured lane within 1% (§13.4) | serializer-serialize OPcache: 156,781,083 vs 159,600,421 (−1.7665%); JIT: 121,272,431 vs 127,949,431 (−5.2185%); PHP 8.4.29, Valgrind 3.24.0 | PASS |
 | Unit and integration suites | `kcode quality`, `kcode test --coverage` | Every suite passes; failOn* enabled | 744 tests, 28,246 assertions, all suites passed; same counts under authentic Xdebug develop, nesting limit 512 | PASS |
-| Coverage | `kcode test --coverage` | §19.5 line and branch floors: 90% domain, 80% overall | PCOV 978/978 lines and 216/216 methods; coverage export passed. Branch coverage was not measured | BLOCKED (branch evidence missing) |
+| Coverage | `kcode test --coverage` | §19.5 line and branch floors: 90% domain, 80% overall | PCOV 978/978 lines; Xdebug 978/978 lines and 909/938 branches (96.91% overall), Core 801/830 branches (96.51%), ValueObject 5/5; every other executable top-level scope 100% branch coverage | PASS |
 | Mutation | `kcode run infection --threads=2 --only-covering-test-cases --no-progress --show-mutations=0` | MSI ≥ 80% and covered-code MSI ≥ 80% (both configured in infection.json5) | 1,702 generated; 1,651 directly killed; 29 escaped; 17 errors; 5 timeouts; 0 skipped, ignored or uncovered; tool MSI and covered MSI 98.3%, MCC 100%; conservative direct-kill ratio 97.00%; exit 0 | PASS (configured score; anomalies disclosed) |
 | Conformance | `kcode test` (includes conformance suite) | All §29.2 rules | Existing executable conformance suite passed with all suites; independent complete current-rule disposition remains open | PASS (executed suite only) |
 | Type coverage | `kcode quality` | Psalm errorLevel 1, 0 errors, no baseline | Passed | PASS |
@@ -56,6 +56,20 @@ interface-property limitation in `psalm.xml`; no new suppression or
 exclusion was introduced. The configured mutation thresholds are unchanged.
 Errors and timeouts are disclosed separately from direct kills; their
 individual review remains open.
+
+The full Xdebug coverage command `kcode test --coverage --path-coverage
+--coverage-xml <artifact-directory> --coverage-text=<summary>
+--only-summary-for-coverage-text` completed with the same 744 tests and 28,246
+assertions. Native Xdebug 3.4.5 develop/coverage mode, nesting limit 512,
+PCOV disabled: 978/978 lines, 909/938 branches (96.91%) overall, 801/830
+branches in Core (96.51%), and 5/5 in ValueObject. The remaining executable
+top-level scopes each have 100% branch and line coverage; Contract has no
+executable lines. The optional full path metric is 446/1,159 (38.48%),
+not the branch metric required by §19.5. The first instrumented run
+exhausted the 128 MiB local PHP memory limit; a scoped 1 GiB
+instrumentation-only limit allowed the unchanged suite to finish (101.80 s).
+No runtime source, repository configuration, normative coverage floor or
+production memory limit was changed.
 
 Initial local quality and dependency-audit invocations failed owing to
 runner configuration. The subsequent serial Psalm run using the CI
@@ -125,13 +139,18 @@ lane passing, nor represented as a failure of the configured lane.
   `4dc4e06f30f3461388d265ecca67965a5895411ca4df1ef25ea1035a637a614b`.
   Supplemental Callgrind and Cachegrind archive SHA-256
   `cbd21e86c4181bbbada66d5a3382592c9e7507c7bc730e9613bcd8b878c44af9`.
+  Xdebug branch and line evidence (including both local attempts, original
+  report and scope-level breakdown) archive SHA-256
+  `0d0222bbab6ca74b7c04998db6a9b800bc2dfeb4e99ba13a1643bdcbb7fd9875`.
   These are retained diagnostic artifacts, not an attestation or release
   signature.
 - [Runtime CI run 51987904831](https://github.com/KaririCode-PHP/serializer/actions/runs/51987904831)
   for the published runtime candidate completed successfully: PHP 8.4 Gates,
   PHP 8.5 lowest-dependency tests and Dependency review all passed. This is
   evidence for the runtime revision, not this subsequent documentation
-  candidate; its own CI is still required.
+  candidate. The first documentation-only revision `a361bf6813ca40c802c73d714d47aca378a84b04`
+  also passed all three jobs in [run 51988616439](https://github.com/KaririCode-PHP/serializer/actions/runs/51988616439).
+  The subsequent branch-coverage record revision requires its own CI.
 
 Re-run the listed DevKit commands using the admitted artifact and locked
 dependencies; for native local runs use the supported `--no-docker` mode.
@@ -144,7 +163,7 @@ itself establish full admission.
 
 | Gate | Disposition |
 |---|---|
-| G1 | BLOCKED: branch-coverage and full G6 evidence missing |
+| G1 | BLOCKED: full G6 evidence missing; line and branch coverage floors passed |
 | G2 | OPEN: automated documents and examples pass; human C1–C5 content review is not scored |
 | G3 | OPEN: independent no-P0 review is not automated or scored |
 | G4 | PASS: both levels declared, spec:check accepts them; not a proof of their current verification |
@@ -157,7 +176,7 @@ contains the threat model and ASVS mapping; it is not a substitute for current
 candidate evidence.
 
 Remaining before leaving draft: successful exact documentation-candidate CI,
-branch coverage, independent G2/G3/current conformance review, G6/ASVS
+independent G2/G3/current conformance review, G6/ASVS
 evidence, review of mutation errors/timeouts and a maintainer decision on
 the supplemental CanonicalJson cost. Before release, obtain successful
 candidate admission and attested evidence, then a signed tag and verified
