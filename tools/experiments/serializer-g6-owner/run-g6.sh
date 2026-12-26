@@ -21,6 +21,11 @@ check "$config_sha" "$base/security-config.json"
 check "$policy_sha" "$base/security-policy.json"
 kcode=$(realpath "$(command -v kcode)")
 check 5594bcd8dcb01f74155a41282680096c3c578caeeb72477f6441706279d9bbed "$kcode"
+# PHP's phar:// wrapper rejects the installer's extensionless executable
+# when opening an internal file. Verify an identical protected PHAR copy.
+verification_phar="$base/tools/kcode.phar"
+install -m 0700 -- "$kcode" "$verification_phar"
+check 5594bcd8dcb01f74155a41282680096c3c578caeeb72477f6441706279d9bbed "$verification_phar"
 cd "$project"
 [[ "$(git rev-parse HEAD)" == "$revision" && "$(git rev-parse HEAD^{tree})" == "$expected_tree" ]]
 [[ -z "$(git status --porcelain --untracked-files=all)" ]]
@@ -50,7 +55,7 @@ if [[ -f "$base/receipts/security-evidence.json" ]]; then
     if [[ "$digest" =~ ^[0-9a-f]{64}$ ]]; then
         printf '%s\n' "$digest" > "$base/receipts/scan-receipt.sha256"
         verify=0
-        php "$control/verify-evidence.php" "$kcode" "$base/receipts/security-evidence.json" "$digest" \
+        php "$control/verify-evidence.php" "$verification_phar" "$base/receipts/security-evidence.json" "$digest" \
             "$base/security-config.json" "$config_sha" "$base/security-policy.json" "$policy_sha" \
             "$revision" "$sha_before" > "$base/receipts/verified-decision.json" || verify=$?
     fi
