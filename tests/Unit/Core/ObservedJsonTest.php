@@ -9,6 +9,7 @@ use KaririCode\Serializer\Core\StrictJsonReader;
 use KaririCode\Serializer\Exception\InvalidFormatException;
 use KaririCode\Serializer\Exception\MalformedPayloadException;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -105,6 +106,7 @@ final class ObservedJsonTest extends TestCase
 
     #[Test]
     #[DataProvider('invalidReads')]
+    #[Group('fail-closed')]
     public function failsClosedWithoutReturningPartialObservations(string $input, int $bytes, int $work): void
     {
         $this->expectException(MalformedPayloadException::class);
@@ -112,6 +114,7 @@ final class ObservedJsonTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function invalidByteBudgetIsAConfigurationError(): void
     {
         try {
@@ -125,6 +128,7 @@ final class ObservedJsonTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function depthBoundaryMatchesLegacyDefault(): void
     {
         $valid = str_repeat('[', 512) . str_repeat(']', 512);
@@ -135,6 +139,7 @@ final class ObservedJsonTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function genericBudgetErrorsDoNotExposeTheInput(): void
     {
         $input = '{"secret-field":3}';
@@ -156,6 +161,7 @@ final class ObservedJsonTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function exactWorkBoundaryAndExplicitLimits(): void
     {
         self::assertCount(2, StrictJsonReader::readObserved('{"x":[1,2]}', 11, 6)->numbers);

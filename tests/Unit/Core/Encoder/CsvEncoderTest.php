@@ -14,6 +14,7 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -81,6 +82,7 @@ final class CsvEncoderTest extends TestCase
      */
     #[Test]
     #[DataProvider('unencodable')]
+    #[Group('fail-closed')]
     public function whatCsvCannotHoldIsRefused(array $data, array $parameters, string $path, string $what): void
     {
         $where = $path === '' ? 'the root' : '"' . $path . '"';
@@ -193,6 +195,7 @@ final class CsvEncoderTest extends TestCase
      */
     #[Test]
     #[DataProvider('malformed')]
+    #[Group('fail-closed')]
     public function malformedCsvIsRefused(string $csv, array $parameters, string $reason): void
     {
         $this->expectException(MalformedPayloadException::class);

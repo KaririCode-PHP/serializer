@@ -13,6 +13,7 @@ use KaririCode\Serializer\Tests\Support\Level;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use Random\Engine\Mt19937;
@@ -85,6 +86,7 @@ final class CanonicalJsonTest extends TestCase
      */
     #[Test]
     #[DataProvider('refused')]
+    #[Group('fail-closed')]
     public function whatHasNoCanonicalTextIsRefusedWithItsPath(JsonObject|array|string|int|float|bool|null $value, string $what): void
     {
         $this->expectException(UnencodableDataException::class);
@@ -94,6 +96,7 @@ final class CanonicalJsonTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function textThatIsNotUtf8KeepsTheJsonExceptionAsPrevious(): void
     {
         try {
@@ -105,6 +108,7 @@ final class CanonicalJsonTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theDepthCountsObjectsAndArraysFromTheRoot(): void
     {
         self::assertSame('{"a":[1]}', CanonicalJson::of(value: ['a' => [1]], depth: 2));
@@ -121,6 +125,7 @@ final class CanonicalJsonTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function anArrayThatHoldsItselfStopsAtTheDepth(): void
     {
         $loop = ['a' => 1];
@@ -156,6 +161,7 @@ final class CanonicalJsonTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aDeepScalarErrorRetainsItsCompletePath(): void
     {
         $value = INF;
@@ -188,6 +194,7 @@ final class CanonicalJsonTest extends TestCase
      */
     #[Test]
     #[DataProvider('firstFailures')]
+    #[Group('fail-closed')]
     public function theFirstFailureFollowsCanonicalTraversalOrder(array $value, int $depth, string $path, string $reason): void
     {
         try {
@@ -200,6 +207,7 @@ final class CanonicalJsonTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aReferenceCycleReportsTheFirstForbiddenContainerPath(): void
     {
         $loop = [];

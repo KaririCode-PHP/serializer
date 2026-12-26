@@ -14,6 +14,7 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -69,6 +70,7 @@ final class QueryStringEncoderTest extends TestCase
      */
     #[Test]
     #[DataProvider('unencodable')]
+    #[Group('fail-closed')]
     public function whatAQueryStringCannotHoldIsRefused(array $data, string $path, string $what): void
     {
         $where = $path === '' ? 'the root' : '"' . $path . '"';
@@ -124,6 +126,7 @@ final class QueryStringEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function namesNestedPastTheDepthAreRefused(): void
     {
         $engine = self::engine();
@@ -144,6 +147,7 @@ final class QueryStringEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function appendingPastTheLargestIntegerKeyIsRefused(): void
     {
         $this->expectException(MalformedPayloadException::class);
@@ -204,6 +208,7 @@ final class QueryStringEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aDeepAppendChecksTheLargestKeyBeforeDescending(): void
     {
         $path = 'a' . str_repeat('[child]', 510);

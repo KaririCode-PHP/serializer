@@ -10,6 +10,7 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -87,6 +88,7 @@ final class StrictJsonReaderTest extends TestCase
 
     #[Test]
     #[DataProvider('repeated')]
+    #[Group('fail-closed')]
     public function anObjectThatRepeatsANameIsRefused(string $json, int $offset): void
     {
         try {
@@ -118,6 +120,7 @@ final class StrictJsonReaderTest extends TestCase
 
     #[Test]
     #[DataProvider('changed')]
+    #[Group('fail-closed')]
     public function aNumberThatWouldChangeIsRefused(string $json, int $offset): void
     {
         try {
@@ -154,6 +157,7 @@ final class StrictJsonReaderTest extends TestCase
      */
     #[Test]
     #[DataProvider('invalid')]
+    #[Group('fail-closed')]
     public function textThatIsNotJsonIsRefusedWithTheParsersReason(string $json, string $reason): void
     {
         try {
@@ -169,6 +173,7 @@ final class StrictJsonReaderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theDepthCountsObjectsAndArraysFromTheRoot(): void
     {
         self::assertSame([[1]], StrictJsonReader::read(json: '[[1]]', depth: 2));
@@ -189,6 +194,7 @@ final class StrictJsonReaderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aFailedReadLeavesNothingBehind(): void
     {
         try {

@@ -15,6 +15,7 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -94,6 +95,7 @@ final class XmlEncoderTest extends TestCase
      */
     #[Test]
     #[DataProvider('unencodable')]
+    #[Group('fail-closed')]
     public function whatXmlCannotHoldIsRefusedWithItsPath(array $data, string $path, string $what): void
     {
         $where = $path === '' ? 'the root' : json_encode($path, JSON_UNESCAPED_UNICODE | JSON_THROW_ON_ERROR);
@@ -203,6 +205,7 @@ final class XmlEncoderTest extends TestCase
 
     #[Test]
     #[DataProvider('malformed')]
+    #[Group('fail-closed')]
     public function malformedXmlIsRefused(string $xml, string $reason): void
     {
         $this->expectException(MalformedPayloadException::class);
@@ -212,6 +215,7 @@ final class XmlEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function libxmlErrorStateIsRestoredAfterARead(): void
     {
         libxml_use_internal_errors(false);

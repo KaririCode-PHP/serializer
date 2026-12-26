@@ -9,6 +9,7 @@ use KaririCode\Serializer\Core\StrictJsonReader;
 use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\ValueObject\JsonObject;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -82,6 +83,7 @@ final class DeepStrictJsonReaderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function boundedObservationFailsAfterADeepSuccessfulNumberWhenSiblingExceedsWork(): void
     {
         [$json] = self::mixedDocument(512);
@@ -108,6 +110,7 @@ final class DeepStrictJsonReaderTest extends TestCase
 
     #[Test]
     #[DataProvider('invalidDeepDocuments')]
+    #[Group('fail-closed')]
     public function bothReadersKeepDeepRefusalsAndTheirOffsets(string $json, ?int $offset, string $reason): void
     {
         foreach ([false, true] as $observed) {

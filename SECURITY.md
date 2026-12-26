@@ -2,7 +2,9 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification V4.3.3 §20–§24 and §32.
+Specification 4.10.0 §20–§24 and §32 for the current release
+candidate. The manifest still declares Specification 4.8.1 until the
+current admission is established; the target is not a new admission claim.
 
 ## Policy boundaries
 
@@ -57,6 +59,7 @@ application data ─► PlainData (plain or refused) ─► encoder ─► paylo
 | Mass assignment | Only `#[Serialize]` properties are read or written; groups narrow what a payload may set per call; values must fit their property's type without coercion | A declared property is settable: declare only what clients may send, per group | V15.3.3 |
 | Values changed in conversion | Plain data or a refusal: objects, INF, NAN and cycles are refused; floats keep every digit; false, null and empty arrays are written or refused, never dropped; big JSON integers stay strings; CSV records must match the header | XML, CSV and query strings read strings only: convert and validate before use | V2.2.1 |
 | One JSON text read as two values, by this package and by another program | `StrictJsonReader`, and the `json` format with `strict`, refuse an object that repeats a name, compared after its escapes, and a number PHP would change | `strict` is off by default, because it refuses what 3.x reads: turn it on where another program reads the same text | V1.5.3 |
+| Loss of original numeric evidence or unbounded observation work | The opt-in `StrictJsonReader::readObserved()` (ADR-011) preserves the exact numeric lexemes and typed paths in source order; requires positive `maxInputBytes` and `maxObservationWork`; enforces the configured nesting depth; returns no partial result after rejection | Set limits for the application and validate domain-specific numeric bounds against the observations before using converted values; continue to bound the transport | V1.5.3, V2.2.1 |
 | A digest or a signature that fits another request | `CanonicalJson` writes one text per JSON value (RFC 8785): `{}` and `[]` differ, and an integer that a double does not keep is refused, not rounded | It covers what the caller passes: include everything that tells two requests apart, such as the tenant and the operation | — |
 | Malformed or oversized payloads | Strict grammars (RFC 8259, XML 1.0, RFC 4180); nesting bounded by `depth` (512) for JSON and query strings, libxml's own limit for XML; query names are not truncated at `max_input_vars` | The size of a payload is bounded by the transport: bound request bodies and uploads | — |
 | Formula injection in CSV | Fields are quoted and enclosures doubled per RFC 4180 §2.6–§2.7; `escape_formulas` prefixes ' to string fields that start with =, +, -, @, tab, CR or NUL | Off by default, because it changes data: turn it on for files people open in spreadsheets | V1.2.10 |
@@ -73,7 +76,9 @@ Level 2 is the target. The controls above map to these tests:
 | Declared properties only, typed | `AttributeSerializerTest` (`aPayloadIsWrittenIntoACopyOfTheTarget`, `groupsLimitWhatAPayloadMaySet`, `aValueThatDoesNotFitItsPropertyThrows`), `PropertyTypeTest` |
 | Plain data or a refusal | `SerializerEngineTest::whatIsNotPlainDataIsRefusedWithItsPath`, the `unencodable` cases of each encoder suite |
 | Strict reading | the `malformed` cases of each encoder suite; `CsvEncoderTest`, `QueryStringEncoderTest` depth cases |
-| Strict JSON | `StrictJsonReaderTest`, `JsonEncoderTest::strictReadingRefusesWhatPhpWouldChange` |
+| Strict JSON | `StrictJsonReaderTest`, `DeepStrictJsonReaderTest`, `JsonEncoderTest::strictReadingRefusesWhatPhpWouldChange` |
+| Bounded numeric observation | `ObservedJsonTest`, `DeepStrictJsonReaderTest::boundedObservationFailsAfterADeepSuccessfulNumberWhenSiblingExceedsWork` |
+| Fail-closed execution | `kcode test --group=fail-closed`: explicit rejection, denied property assignment, and failed-operation isolation cases (§24.2) |
 | One text per JSON value | `CanonicalJsonTest`, `CanonicalNumberTest`, `CanonicalDigestTest` |
 | Formula escaping | `CsvEncoderTest` (`formulas escaped`), `ApiRoundTripTest::anExportIsWrittenForSpreadsheetsAndReadBack` |
 | Messages without values | `ExceptionsTest` |
@@ -97,7 +102,7 @@ Level 2 is the target. The controls above map to these tests:
 - The toolchain is pinned in `devkit.php`; CI installs kcode with a
   verified checksum, pins every action by its full commit SHA and runs
   the dependency review on pull requests.
-- Release tags are created by the maintainer (Spec V4.3.3 §32).
+- Release tags are created and signed by the maintainer (Specification 4.10.0 §32.2).
 
 ## Hardening checklist for applications
 
@@ -107,6 +112,9 @@ Level 2 is the target. The controls above map to these tests:
 - Turn on `escape_formulas` for CSV that people open in spreadsheets.
 - Set `strict` for JSON that another program also reads, and take digests
   and signatures of `CanonicalJson::of()`, not of the text received.
+- Set positive input-byte and observation-work limits when using
+  `StrictJsonReader::readObserved()`, and check domain numeric bounds
+  against original lexemes rather than a rounded floating-point value.
 - Register custom encoders at boot, then share the engine; refuse
   document types in any XML encoder you add.
 - Redact `SerializationCompletedEvent::$result` before writing it to

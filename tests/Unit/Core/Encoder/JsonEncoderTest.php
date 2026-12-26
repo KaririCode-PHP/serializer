@@ -14,6 +14,7 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -97,6 +98,7 @@ final class JsonEncoderTest extends TestCase
      */
     #[Test]
     #[DataProvider('malformed')]
+    #[Group('fail-closed')]
     public function malformedJsonIsRefused(string $json, string $reason, ?string $parser): void
     {
         try {
@@ -134,6 +136,7 @@ final class JsonEncoderTest extends TestCase
      */
     #[Test]
     #[DataProvider('notUtf8')]
+    #[Group('fail-closed')]
     public function textThatIsNotUtf8IsRefusedWithItsPath(array $data, string $path): void
     {
         try {
@@ -147,6 +150,7 @@ final class JsonEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function partialOutputIsRefused(): void
     {
         $this->expectException(InvalidFormatException::class);
@@ -214,6 +218,7 @@ final class JsonEncoderTest extends TestCase
 
     #[Test]
     #[DataProvider('refusedWhenStrict')]
+    #[Group('fail-closed')]
     public function strictReadingRefusesWhatPhpWouldChange(string $json, string $rule): void
     {
         $this->expectException(MalformedPayloadException::class);
@@ -232,6 +237,7 @@ final class JsonEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function strictIsABoolean(): void
     {
         $this->expectException(InvalidFormatException::class);
@@ -254,6 +260,7 @@ final class JsonEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theDepthLimitAppliesOnWritingToo(): void
     {
         $this->expectException(UnencodableDataException::class);

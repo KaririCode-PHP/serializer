@@ -28,6 +28,7 @@ use KaririCode\Serializer\Tests\Support\Undeclared;
 use KaririCode\Serializer\Tests\Support\Versioned;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
@@ -101,6 +102,7 @@ final class AttributeSerializerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function duplicateWireNamesThrow(): void
     {
         $this->expectException(InvalidAttributeException::class);
@@ -124,6 +126,7 @@ final class AttributeSerializerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aCycleOfObjectsIsRefused(): void
     {
         $node = new Node();
@@ -168,6 +171,7 @@ final class AttributeSerializerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aPayloadIsWrittenIntoACopyOfTheTarget(): void
     {
         $target = new Customer(name: 'Template', email: 'keep@example.org');
@@ -186,6 +190,7 @@ final class AttributeSerializerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function groupsLimitWhatAPayloadMaySet(): void
     {
         $copy = $this->serializer->deserialize(payload: '{"name":"Bia","e-mail":"x@example.org","age":41}', target: new Customer(), format: 'json', groups: ['create']);
@@ -208,6 +213,7 @@ final class AttributeSerializerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aNestedObjectTheTargetDoesNotHoldYetIsNotBuilt(): void
     {
         $this->expectException(PayloadMismatchException::class);
@@ -299,6 +305,7 @@ final class AttributeSerializerTest extends TestCase
      */
     #[Test]
     #[DataProvider('mismatches')]
+    #[Group('fail-closed')]
     public function aValueThatDoesNotFitItsPropertyThrows(object $target, array $data, string $path, string $property, string $type): void
     {
         $this->expectException(PayloadMismatchException::class);
@@ -308,6 +315,7 @@ final class AttributeSerializerTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aValueTheApplierRejectsThrowsAMismatch(): void
     {
         try {
