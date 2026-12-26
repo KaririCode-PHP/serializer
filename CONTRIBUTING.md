@@ -9,7 +9,7 @@ applicable gates. `composer check` alone is not release admission.
 
 - PHP 8.4+ with the dom, libxml and mbstring extensions, and Composer 2
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.13.0, verified against its signed tag, pinned source commit, published
+  1.14.0, verified against its signed tag, pinned source commit, published
   SHA-256 and build attestation using the CI installer; pcov or Xdebug for
   mutation testing
 

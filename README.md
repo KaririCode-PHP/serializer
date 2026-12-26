@@ -385,7 +385,7 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The quality record of the prior released 3.3.0 revision is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality). The [draft quality record against Specification 4.10.0](docs/quality/QD-V4100-COMPLIANCE.md) lists measured candidate results and unresolved admission gates; it is not a release certificate. The declaration remains unchanged while the current development target is [Specification 4.10.0](https://github.com/KaririCode-PHP/specification/tree/2e04f0f1a913da6c5cb54253953eaa80fae3eb3e). Adopting the admitted DevKit 1.13.0 does not establish admission of this candidate. Measured performance, owner G6 policy and applicable current conformance evidence remain required.
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The quality record of the prior released 3.3.0 revision is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality). The [draft quality record against Specification 4.10.0](docs/quality/QD-V4100-COMPLIANCE.md) lists measured candidate results and unresolved admission gates; it is not a release certificate. The declaration remains unchanged while the current development target is [Specification 4.10.1](https://github.com/KaririCode-PHP/specification/tree/365d2b1a5f37f0fce8b7a4ce09591a8107ae6b1e). Adopting the admitted DevKit 1.14.0 does not establish admission of this candidate. Measured performance, owner G6 policy and applicable current conformance evidence remain required.
 
 | Standard | Declared in `composer.json` |
 |---|---|
@@ -418,7 +418,7 @@ Types tagged `@api` are covered by the compatibility promise within each major v
 
 The tools come from
 [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`); nothing
-is in `require-dev`. Use the published admitted 1.13.0 artifact and verify its exact signed tag, source and build provenance as in the development workflow. Existing locks and gate thresholds stay unchanged.
+is in `require-dev`. Use the published admitted 1.14.0 artifact and verify its exact signed tag, source and build provenance as in the development workflow. The runtime lock and gate thresholds stay unchanged; the tool lock removes only the abandoned analyser (E-099).
 
 ```bash
 composer install   # the runtime dependencies

@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Engineering
+
+- Adopt admitted DevKit 1.14.0 and its first-party cognitive-complexity
+  extension (Specification 4.10.1, E-099). Remove the abandoned analyser
+  without changing other locked packages, analysis paths or quality budgets.
+
 ### Security
 
 - Bound UTF-8 error diagnostics, including direct public calls and failed
