@@ -13,6 +13,11 @@ applicable gates. `composer check` alone is not release admission.
   SHA-256 and build attestation using the CI installer; pcov or Xdebug for
   mutation testing
 
+The read-only CI job token is confined to the two fixed public DevKit tag
+metadata requests. Asset downloads and the attestation verifier do not receive
+that token. Denied, redirected or unverifiable metadata stops installation;
+the synthetic transport test is not release-provenance evidence.
+
 ```bash
 git clone https://github.com/KaririCode-PHP/serializer.git
 cd serializer

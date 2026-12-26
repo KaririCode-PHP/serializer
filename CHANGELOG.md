@@ -6,6 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Confine the existing read-only workflow token to DevKit tag metadata requests;
+  reject denied and redirected responses without relaxing provenance checks.
+
 ### Changed
 
 - Adopt the signed and admitted DevKit 1.13.0 and target Specification

@@ -52,7 +52,12 @@ jobs:
       - name: Install the locked runtime
         run: composer install --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
 
+      - name: Verify installer token confinement and fail-closed controls (synthetic)
+        run: bash tools/ci/test-install-admitted-devkit.sh
+
       - name: Verify and install the admitted DevKit artifact
+        env:
+          KCODE_GITHUB_API_TOKEN: ${{ github.token }}
         run: bash tools/ci/install-admitted-devkit.sh
 
       - name: Install the toolchain pinned in devkit.php
@@ -97,6 +102,8 @@ jobs:
         run: composer update --prefer-lowest --no-interaction --no-progress --prefer-dist --no-scripts --no-plugins
 
       - name: Verify and install the admitted DevKit artifact
+        env:
+          KCODE_GITHUB_API_TOKEN: ${{ github.token }}
         run: bash tools/ci/install-admitted-devkit.sh
 
       - name: Install the toolchain pinned in devkit.php
