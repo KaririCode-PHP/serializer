@@ -80,9 +80,17 @@ carry the attribute asked for; the applier writes values into a copy.
    type) as `strict_types` would: an int fits int and float, a string
    fits string, a class type takes instances; a backed enum type also
    takes the value of a case and gets the case. A value that does not
-   fit, or that the applier rejects (a set hook that throws), throws
-   `PayloadMismatchException` (SER_3523) naming the payload path, the
-   property and the value's type.
+   fit throws `PayloadMismatchException` (SER_3523) naming the payload
+   path, the property and the value's type.
+
+   Refined for the 4.0.0 candidate by the maintainer on 2026-12-26:
+   an applier failure implementing the Contract `Runtime` family, after
+   the value fits, is a dependency failure, not a proven payload error.
+   Throw `PropertyApplicationException` (SER_3524, Runtime) naming only
+   the path and property; retain the original exception as its cause.
+   A set hook's own exception in another family propagates unchanged
+   according to the inspection contract. Do not infer a client fault
+   from an applier's Runtime message (Specification 4.10.0 §8.4, §29.2).
 6. kariricode/property-inspector is a `suggest`. The `object`
    parameters of `AttributeSerializer` and the handler are pinned by the
    conformance suite as accepted deviations.

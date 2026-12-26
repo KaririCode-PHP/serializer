@@ -168,7 +168,7 @@ set), `groups` the calls it belongs to (every call when empty).
 | A-1 | Only properties with `#[Serialize]` are read or written. |
 | A-2 | A property with groups is selected when the call asks for none or for one of its groups; a property without groups always is. |
 | A-3 | Two selected properties under one wire name throw `InvalidAttributeException`; so does an object whose class declares no `#[Serialize]`. |
-| A-4 | A value is written only when it fits the property's settable type without coercion (`Core\PropertyType`); a backed enum property takes the value of a case. Otherwise, or when the applier rejects it, `PayloadMismatchException` names the payload path, `Class::$property` and the value's type. |
+| A-4 | A value is written only when it fits the property's settable type without coercion (`Core\PropertyType`); a backed enum property takes the value of a case. Otherwise `PayloadMismatchException` (SER_3523) names the payload path, `Class::$property` and the value's type. An applier Runtime failure after the check throws `PropertyApplicationException` (SER_3524), retaining the cause and naming only the path and property. Other hook exception families propagate unchanged (ADR-003; Specification 4.10.0 §8.4). |
 | A-5 | A nested map is hydrated into the object the target's property holds, when it holds one that declares `#[Serialize]`; lists stay arrays; keys no selected property maps to are ignored. |
 | A-6 | The target and every object passed in are never modified. |
 | A-7 | A reference cycle among nested objects throws `UnencodableDataException`. |
@@ -202,6 +202,7 @@ singletons: `EncoderRegistry` (the four formats), `SerializerEngine`
 | 3521 | `UnencodableDataException` | Validation |
 | 3522 | `MalformedPayloadException` | Protocol |
 | 3523 | `PayloadMismatchException` | Validation |
+| 3524 | `PropertyApplicationException` | Runtime |
 | 3540 | `ConfigurationException` | Configuration |
 | 3560 | `UnsupportedInputException` | Validation |
 

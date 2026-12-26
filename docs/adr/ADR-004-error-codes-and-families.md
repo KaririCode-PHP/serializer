@@ -46,6 +46,7 @@ quoted with control characters neutralized.
    | 3521 | `UnencodableDataException` | Validation | data the format cannot hold, with its path |
    | 3522 | `MalformedPayloadException` | Protocol | a payload that breaks its format's grammar |
    | 3523 | `PayloadMismatchException` | Validation | a payload value that does not fit its property |
+   | 3524 | `PropertyApplicationException` | Runtime | a property applier fails after the payload value fits (4.0.0 refinement, ADR-003) |
    | 3540 | `ConfigurationException` | Configuration | a container binding of the wrong type |
    | 3560 | `UnsupportedInputException` | Validation | a processor given the wrong type |
 
