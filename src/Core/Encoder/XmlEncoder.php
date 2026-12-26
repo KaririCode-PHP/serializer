@@ -87,6 +87,14 @@ final readonly class XmlEncoder implements Encoder
         return is_array($value) ? $value : ($value === '' ? [] : ['#' => $value]);
     }
 
+    private static function parserOptions(): int
+    {
+        /** @var int $noXxe Psalm lacks the PHP 8.4 LIBXML_NO_XXE constant type on libxml 2.9 (E-077). */
+        $noXxe = defined('LIBXML_NO_XXE') ? LIBXML_NO_XXE : 0;
+
+        return LIBXML_NONET | $noXxe;
+    }
+
     private static function parse(string $payload, string $format): DOMDocument
     {
         if ($payload === '') {
@@ -98,7 +106,7 @@ final readonly class XmlEncoder implements Encoder
         libxml_clear_errors();
 
         try {
-            $loaded = $document->loadXML($payload, LIBXML_NONET);
+            $loaded = $document->loadXML($payload, self::parserOptions());
             $error = libxml_get_errors()[0] ?? null;
         } finally {
             libxml_clear_errors();

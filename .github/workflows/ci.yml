@@ -72,6 +72,9 @@ jobs:
       - name: Style, PHPStan max, Psalm 1, complexity, the three suites, mutation
         run: composer check
 
+      - name: Native XML entity isolation (pinned PHP 8.4.29, libxml 2.13+)
+        run: bash tools/ci/test-native-xml.sh
+
       - name: Security (validate, audit of both locks, secret scan)
         run: composer security
 

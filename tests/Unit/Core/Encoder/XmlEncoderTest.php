@@ -216,6 +216,22 @@ final class XmlEncoderTest extends TestCase
 
     #[Test]
     #[Group('fail-closed')]
+    public function parserOptionsDisableExternalEntitiesWhereLibxmlSupportsIt(): void
+    {
+        $options = (new \ReflectionMethod(XmlEncoder::class, 'parserOptions'))->invoke(null);
+        self::assertIsInt($options);
+        self::assertSame(LIBXML_NONET, $options & LIBXML_NONET);
+        self::assertSame(0, $options & (LIBXML_NOENT | LIBXML_DTDLOAD | LIBXML_DTDVALID));
+        if (LIBXML_VERSION >= 21300) {
+            self::assertTrue(defined('LIBXML_NO_XXE'));
+            self::assertSame(LIBXML_NO_XXE, $options & LIBXML_NO_XXE);
+        } else {
+            self::assertSame(LIBXML_NONET, $options);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function libxmlErrorStateIsRestoredAfterARead(): void
     {
         libxml_use_internal_errors(false);

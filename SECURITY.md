@@ -54,7 +54,7 @@ application data ─► PlainData (plain or refused) ─► encoder ─► paylo
 
 | Threat | Control in this package | Residual risk | ASVS 5.0 |
 |---|---|---|---|
-| XML external entities and entity expansion | Any document type declaration is refused, before parsing and after; libxml runs with LIBXML_NONET and never with LIBXML_NOENT or LIBXML_DTDLOAD | libxml itself parses the payload: keep it patched | V1.5.1 |
+| XML external entities and entity expansion | Any document type declaration is refused, before parsing and after; libxml runs with `LIBXML_NONET` and, when available (PHP 8.4+ with libxml 2.13+), `LIBXML_NO_XXE`; it never enables `LIBXML_NOENT`, `LIBXML_DTDLOAD` or `LIBXML_DTDVALID` | libxml itself parses the payload: keep it patched | V1.5.1 |
 | Objects built from untrusted payloads | Decoders return arrays and scalars only (no `unserialize()`, JSON objects as arrays); DTOs are copies of a target the application built, with only its declared properties set | A custom encoder must keep to arrays | V1.5.2 |
 | Mass assignment | Only `#[Serialize]` properties are read or written; groups narrow what a payload may set per call; values must fit their property's type without coercion | A declared property is settable: declare only what clients may send, per group | V15.3.3 |
 | Values changed in conversion | Plain data or a refusal: objects, INF, NAN and cycles are refused; floats keep every digit; false, null and empty arrays are written or refused, never dropped; big JSON integers stay strings; CSV records must match the header | XML, CSV and query strings read strings only: convert and validate before use | V2.2.1 |
@@ -82,6 +82,7 @@ Level 2 is the target. The controls above map to these tests:
 | One text per JSON value | `CanonicalJsonTest`, `CanonicalNumberTest`, `CanonicalDigestTest` |
 | Formula escaping | `CsvEncoderTest` (`formulas escaped`), `ApiRoundTripTest::anExportIsWrittenForSpreadsheetsAndReadBack` |
 | Messages without values | `ExceptionsTest` |
+| Native external entity isolation (§23.8) | `XmlEncoderTest::parserOptionsDisableExternalEntitiesWhereLibxmlSupportsIt`; the pinned modern-libxml CI lane independently requires the native flag |
 | libxml state restored | `XmlEncoderTest::libxmlErrorStateIsRestoredAfterARead`, `errorsAlreadyInLibxmlsBufferNeitherConfuseNorSurviveARead` |
 | No static state | the conformance rule on static properties and variables |
 | No secrets committed | `kcode secret:scan` and its self-test |
