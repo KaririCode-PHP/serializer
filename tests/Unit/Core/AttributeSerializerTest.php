@@ -10,6 +10,7 @@ use KaririCode\Serializer\Core\PropertyType;
 use KaririCode\Serializer\Core\SerializedProperties;
 use KaririCode\Serializer\Core\SerializerEngine;
 use KaririCode\Serializer\Exception\InvalidAttributeException;
+use KaririCode\Serializer\Exception\InvalidFormatException;
 use KaririCode\Serializer\Exception\PayloadMismatchException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use KaririCode\Serializer\Tests\Support\Address;
@@ -158,6 +159,76 @@ final class AttributeSerializerTest extends TestCase
     }
 
     #[Test]
+    public function theDefaultDepthLimitIncludesExactly512Containers(): void
+    {
+        $root = new Node();
+        $tail = $root;
+        for ($i = 1; $i < 511; ++$i) {
+            $tail->next = new Node();
+            $tail = $tail->next;
+        }
+
+        $expected = str_repeat('{"label":"node","next":', 510)
+            . '{"label":"node","next":null,"children":[]}'
+            . str_repeat(',"children":[]}', 510);
+        self::assertSame($expected, $this->serializer->serialize($root, 'json')->payload);
+
+        $tail->next = new Node();
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('nesting deeper than the depth limit (512)');
+        $this->serializer->serialize($root, 'json');
+    }
+
+    #[Test]
+    public function depthParameterEndpointsAllowScalarOnlyObjects(): void
+    {
+        $address = new Address(city: 'Crato', zip: '1');
+        $expected = '{"city":"Crato","zip_code":"1","note":""}';
+
+        self::assertSame($expected, $this->serializer->serialize($address, 'json', [], ['depth' => 1])->payload);
+        self::assertSame($expected, $this->serializer->serialize($address, 'json', [], ['depth' => 2_147_483_647])->payload);
+    }
+
+    /** @return iterable<string, array{int}> */
+    public static function invalidDepthParameters(): iterable
+    {
+        yield 'below minimum' => [0];
+        yield 'above maximum' => [2_147_483_648];
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    #[DataProvider('invalidDepthParameters')]
+    public function invalidDepthIsRefusedBeforeVisitingAnyProperty(int $depth): void
+    {
+        try {
+            $this->serializer->serialize(new Address(city: 'Crato', zip: '1'), 'json', [], ['depth' => $depth]);
+            self::fail('An invalid depth must be rejected.');
+        } catch (InvalidFormatException) {
+            self::assertSame([], $this->inspector->inspected);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function traversalRefusesTheFirstBranchBeyondTheLimit(): void
+    {
+        $root = new Node();
+        $root->next = new Node();
+        $root->next->next = new Node();
+        $root->next->next->next = new Node();
+        $root->next->next->next->next = new Node();
+
+        try {
+            $this->serializer->serialize($root, 'json', [], ['depth' => 2]);
+            self::fail('The traversal exceeded the depth limit.');
+        } catch (UnencodableDataException $exception) {
+            self::assertStringContainsString('nesting deeper than the depth limit (2) at "next.next"', $exception->getMessage());
+            self::assertCount(3, $this->inspector->inspected);
+        }
+    }
+
+    #[Test]
     #[Group('fail-closed')]
     public function theDepthLimitAlsoAppliesToArraysOfAttributedProperties(): void
     {
@@ -298,6 +369,42 @@ final class AttributeSerializerTest extends TestCase
         self::assertSame('leaf', $copy->next->label);
         self::assertSame('node', $target->label);
         self::assertSame($target, $target->next);
+    }
+
+    #[Test]
+    public function distinctReferencedPayloadsCanHydrateTheSameActiveTarget(): void
+    {
+        $target = new Node();
+        $target->next = $target;
+        $leaf = ['label' => 'leaf'];
+        $middle = ['next' => &$leaf];
+        $root = ['next' => &$middle];
+        $copy = $this->serializer->hydrate($root, $target);
+
+        self::assertInstanceOf(Node::class, $copy->next);
+        self::assertInstanceOf(Node::class, $copy->next->next);
+        self::assertSame('leaf', $copy->next->next->label);
+        self::assertSame('node', $target->label);
+        self::assertSame($target, $target->next);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aRepeatedPayloadReferenceAloneDoesNotStopTraversal(): void
+    {
+        $target = new Node();
+        $target->next = new Node();
+        $target->next->next = new Node();
+        $data = [];
+        $data['next'] = &$data;
+
+        try {
+            $this->serializer->hydrate($data, $target);
+            self::fail('The terminal target cannot accept the nested array.');
+        } catch (PayloadMismatchException $error) {
+            self::assertSame('next.next.next', $error->path);
+            self::assertSame([], $this->applier->applied);
+        }
     }
 
     #[Test]
