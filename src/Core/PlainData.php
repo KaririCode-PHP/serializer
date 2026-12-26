@@ -50,12 +50,13 @@ final class PlainData
     {
         self::assertDepth(format: $format, path: '', depth: $depth, level: 1);
 
-        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, array<array-key, mixed>, list<int>, array-key}> $parents */
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, array<array-key, mixed>, ?int, array-key}> $parents */
         $parents = [];
         $keys = array_keys($data);
         $cursor = 0;
         $path = '';
         $plain = [];
+        /** @var array<int, true> $ids active SerializableData identities */
         $ids = [];
 
         while (true) {
@@ -65,7 +66,10 @@ final class PlainData
                 }
 
                 $completed = $plain;
-                [$data, $keys, $cursor, $path, $plain, $ids, $key] = array_pop($parents);
+                [$data, $keys, $cursor, $path, $plain, $owner, $key] = array_pop($parents);
+                if ($owner !== null) {
+                    unset($ids[$owner]);
+                }
                 $plain[$key] = $completed;
                 continue;
             }
@@ -91,9 +95,10 @@ final class PlainData
 
             self::assertDepth(format: $format, path: $at, depth: $depth, level: count($parents) + 2);
 
-            // Retain only unfinished parents and their active object paths.
-            $parents[] = [$data, $keys, $cursor, $path, $plain, $ids, $key];
-            [$data, $ids] = $branch;
+            // Each unfinished parent owns at most one active object identity.
+            [$child, $owner] = $branch;
+            $parents[] = [$data, $keys, $cursor, $path, $plain, $owner, $key];
+            $data = $child;
             $keys = array_keys($data);
             $cursor = 0;
             $path = $at;
@@ -150,13 +155,13 @@ final class PlainData
     }
 
     /**
-     * @param list<int> $ids active SerializableData object identities
-     * @return array{array<array-key, mixed>, list<int>}|null
+     * @param array<int, true> $ids active SerializableData object identities
+     * @return array{array<array-key, mixed>, ?int}|null
      */
-    private static function branch(mixed $value, string $format, string $path, array $ids): ?array
+    private static function branch(mixed $value, string $format, string $path, array &$ids): ?array
     {
         if (is_array($value)) {
-            return [$value, $ids];
+            return [$value, null];
         }
 
         if ($value instanceof BackedEnum || !$value instanceof SerializableData) {
@@ -164,11 +169,13 @@ final class PlainData
         }
 
         $id = spl_object_id($value);
-        if (in_array(needle: $id, haystack: $ids, strict: true)) {
+        if (isset($ids[$id])) {
             throw UnencodableDataException::referenceCycle(format: $format, path: $path);
         }
 
-        return [get_object_vars($value), [...$ids, $id]];
+        $ids[$id] = true;
+
+        return [get_object_vars($value), $id];
     }
 
     private static function assertDepth(string $format, string $path, int $depth, int $level): void

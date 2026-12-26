@@ -16,6 +16,7 @@ use KaririCode\Serializer\Event\SerializationStartedEvent;
 use KaririCode\Serializer\Exception\InvalidFormatException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use KaririCode\Serializer\Core\Result\SerializationResult;
+use KaririCode\Serializer\Tests\Support\ArrayChain;
 use KaririCode\Serializer\Tests\Support\Chain;
 use KaririCode\Serializer\Tests\Support\Level;
 use KaririCode\Serializer\Tests\Support\Money;
@@ -23,6 +24,7 @@ use KaririCode\Serializer\Tests\Support\Plan;
 use KaririCode\Serializer\Tests\Support\Suit;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -131,6 +133,7 @@ final class SerializerEngineTest extends TestCase
      */
     #[Test]
     #[DataProvider('notPlainData')]
+    #[Group('fail-closed')]
     public function whatIsNotPlainDataIsRefusedWithItsPath(array $data, string $what): void
     {
         foreach (['json', 'xml', 'query_string'] as $format) {
@@ -144,6 +147,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aResourceIsRefused(): void
     {
         $stream = fopen('php://memory', 'r');
@@ -160,6 +164,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function nestingIsBoundedByTheDepth(): void
     {
         $engine = new SerializerEngine();
@@ -173,6 +178,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theDefaultDepthIs512Levels(): void
     {
         $engine = new SerializerEngine();
@@ -227,6 +233,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function deepInvalidUtf8KeepsItsOriginalPathInTheEngine(): void
     {
         $data = ['bad' => "\xFF"];
@@ -254,6 +261,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function objectCycleIsRefusedBeforeTheSameBranchExceedsDepth(): void
     {
         $link = new Chain();
@@ -269,6 +277,36 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    public function sharedObjectIdentityMayBeReusedAfterTraversingAnArray(): void
+    {
+        $leaf = new ArrayChain();
+        $root = new ArrayChain();
+        $root->children = [$leaf, [], $leaf];
+
+        self::assertSame(
+            ['root' => ['children' => [['children' => []], [], ['children' => []]]]],
+            PlainData::of(data: ['root' => $root], format: 'json', depth: 5),
+        );
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function closingAnArrayDoesNotReleaseTheOwningObjectIdentity(): void
+    {
+        $root = new ArrayChain();
+        $root->children = [[], $root];
+
+        try {
+            PlainData::of(data: ['root' => $root], format: 'json', depth: 4);
+            self::fail('An object cycle through an array was accepted.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('root.children.1', $error->path);
+            self::assertStringContainsString('a reference cycle', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
     public function anArrayReferenceCycleReportsTheForbiddenDepthPath(): void
     {
         $loop = [];
@@ -284,6 +322,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function depthAndInsertionOrderKeepTheirFailurePrecedence(): void
     {
         foreach ([
@@ -363,6 +402,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aFormatThatIsNotRegisteredFailsBeforeAnyEvent(): void
     {
         $events = 0;
@@ -383,6 +423,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function dataThatIsNotPlainFailsBeforeAnyEvent(): void
     {
         $events = 0;
@@ -399,6 +440,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aFailingEncoderEmitsNoCompletion(): void
     {
         $events = [];
