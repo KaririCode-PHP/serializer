@@ -72,9 +72,7 @@ final class PlainData
 
                 $completed = $plain;
                 [$data, $keys, $cursor, $path, $plain, $owner, $key] = array_pop($parents);
-                if ($owner !== null) {
-                    unset($ids[$owner]);
-                }
+                self::releaseOwner(ids: $ids, owner: $owner);
                 $plain[$key] = $completed;
                 continue;
             }
@@ -212,6 +210,14 @@ final class PlainData
         $ids[$id] = true;
 
         return [get_object_vars($value), $id];
+    }
+
+    /** @param array<int, true> $ids */
+    private static function releaseOwner(array &$ids, ?int $owner): void
+    {
+        if ($owner !== null) {
+            unset($ids[$owner]);
+        }
     }
 
     private static function assertDepth(string $format, string $path, int $depth, int $level): void

@@ -140,7 +140,7 @@ final class StrictJsonReader
 
         while (true) {
             if ($this->closes($closing)) {
-                $value = '}' === $closing ? new JsonObject($members) : array_values($members);
+                $value = self::completedContainer(closing: $closing, members: $members);
                 if ([] === $parents) {
                     return $value;
                 }
@@ -168,6 +168,16 @@ final class StrictJsonReader
 
             $this->observations?->leave();
         }
+    }
+
+    /**
+     * @param '}'|']' $closing
+     * @param array<array-key, mixed> $members
+     * @return JsonObject|list<mixed>
+     */
+    private static function completedContainer(string $closing, array $members): JsonObject|array
+    {
+        return '}' === $closing ? new JsonObject($members) : array_values($members);
     }
 
     private function startsContainer(): bool
