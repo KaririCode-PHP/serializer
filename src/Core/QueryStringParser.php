@@ -97,13 +97,14 @@ final class QueryStringParser
         // Descend once, retaining each unfinished parent instead of consuming
         // call frames and copying the remaining path at every level.
         foreach ($segments as $segment) {
-            self::assertAppendAllowed(array: $array, segment: $segment, format: $format);
             $parents[] = [$array, $segment];
-            $array = self::arrayBranch($segment === '' ? null : ($array[$segment] ?? null));
+            $array = self::nextBranch(array: $array, segment: $segment, format: $format);
         }
 
         $segment = $last;
-        self::assertAppendAllowed(array: $array, segment: $segment, format: $format);
+        if ($segment === '') {
+            self::assertAppendAllowed(array: $array, format: $format);
+        }
         $nested = $value;
         while (true) {
             if ($segment === '') {
@@ -122,11 +123,26 @@ final class QueryStringParser
     }
 
     /** @param array<array-key, mixed> $array */
-    private static function assertAppendAllowed(array $array, string $segment, string $format): void
+    private static function assertAppendAllowed(array $array, string $format): void
     {
-        if ($segment === '' && array_key_exists(PHP_INT_MAX, $array)) {
+        if (array_key_exists(PHP_INT_MAX, $array)) {
             throw MalformedPayloadException::queryAppendsPastTheLastKey($format);
         }
+    }
+
+    /**
+     * @param array<array-key, mixed> $array
+     * @return array<array-key, mixed>
+     */
+    private static function nextBranch(array $array, string $segment, string $format): array
+    {
+        if ($segment === '') {
+            self::assertAppendAllowed(array: $array, format: $format);
+
+            return [];
+        }
+
+        return self::arrayBranch($array[$segment] ?? null);
     }
 
     /** @return array<array-key, mixed> */
