@@ -13,6 +13,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   named-key replacement, native numeric append order and overflow refusal.
 - Write canonical JSON using explicit container traversal, preserving canonical
   bytes, depth limits and first-error paths without recursive PHP call frames.
+- Normalize plain data and locate invalid UTF-8 iteratively, retaining depth
+  and object-cycle refusals, insertion order and first invalid paths.
 
 - Confine the existing read-only workflow token to DevKit tag metadata requests;
   reject denied and redirected responses without relaxing provenance checks.

@@ -185,6 +185,122 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    public function deepSerializableDataPreservesPropertyOrderAndReleasesAncestorIdentity(): void
+    {
+        $leaf = new Chain();
+        $leaf->name = 'tail';
+        $chain = $leaf;
+        for ($level = 1; $level < 511; ++$level) {
+            $link = new Chain();
+            $link->next = $chain;
+            $chain = $link;
+        }
+
+        $data = PlainData::of(data: ['chain' => $chain, 'sameLeaf' => $leaf], format: 'json', depth: 512);
+        /** @var mixed $node */
+        $node = $data['chain'];
+        for ($level = 1; $level < 511; ++$level) {
+            self::assertIsArray($node);
+            self::assertSame(['next', 'name'], array_keys($node));
+            self::assertSame('link', $node['name']);
+            $node = $node['next'];
+        }
+        self::assertSame(['next' => null, 'name' => 'tail'], $node);
+        self::assertSame(['next' => null, 'name' => 'tail'], $data['sameLeaf']);
+    }
+
+    #[Test]
+    public function configuredDeepPlainArraysRetainTheirExactLeaf(): void
+    {
+        $data = ['leaf' => Plan::Pro, -1 => 2, '01' => false];
+        for ($level = 1; $level < 1024; ++$level) {
+            $data = [0 => $data];
+        }
+
+        $plain = PlainData::of(data: $data, format: 'json', depth: 1024);
+        for ($level = 1; $level < 1024; ++$level) {
+            self::assertSame([0], array_keys($plain));
+            self::assertIsArray($plain[0]);
+            $plain = $plain[0];
+        }
+        self::assertSame(['leaf' => 'pro', -1 => 2, '01' => false], $plain);
+    }
+
+    #[Test]
+    public function deepInvalidUtf8KeepsItsOriginalPathInTheEngine(): void
+    {
+        $data = ['bad' => "\xFF"];
+        for ($level = 1; $level < 512; ++$level) {
+            $data = [$data];
+        }
+        $path = str_repeat('0.', 511) . 'bad';
+        self::assertSame('prefix.' . $path, PlainData::firstInvalidUtf8(data: $data, path: 'prefix'));
+
+        try {
+            (new SerializerEngine())->serialize($data, 'json');
+            self::fail('Invalid UTF-8 was written.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame($path, $error->path);
+            self::assertInstanceOf(\JsonException::class, $error->getPrevious());
+        }
+    }
+
+    #[Test]
+    public function theFirstInvalidUtf8KeyFollowsInsertionOrder(): void
+    {
+        self::assertSame("first.\xFF", PlainData::firstInvalidUtf8(['first' => ["\xFF" => 'value'], 'later' => "\xFF"]));
+        self::assertSame('z', PlainData::firstInvalidUtf8(['z' => "\xFF", 'a' => "\xFF"]));
+        self::assertNull(PlainData::firstInvalidUtf8(['a' => ['é', '😀', null, 1]]));
+    }
+
+    #[Test]
+    public function objectCycleIsRefusedBeforeTheSameBranchExceedsDepth(): void
+    {
+        $link = new Chain();
+        $link->next = $link;
+
+        try {
+            PlainData::of(data: ['link' => $link], format: 'json', depth: 2);
+            self::fail('A reference cycle was accepted.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('link.next', $error->path);
+            self::assertStringContainsString('a reference cycle', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    public function anArrayReferenceCycleReportsTheForbiddenDepthPath(): void
+    {
+        $loop = [];
+        $loop['self'] = &$loop;
+
+        try {
+            PlainData::of(data: $loop, format: 'json', depth: 4);
+            self::fail('A cyclic array was accepted.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('self.self.self.self', $error->path);
+            self::assertStringContainsString('nesting deeper than the depth limit (4)', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    public function depthAndInsertionOrderKeepTheirFailurePrecedence(): void
+    {
+        foreach ([
+            [['z' => INF, 'a' => new stdClass()], 512, 'z', 'a float that is not finite'],
+            [['outer' => ['bad' => INF]], 1, 'outer', 'nesting deeper than the depth limit (1)'],
+        ] as [$data, $depth, $path, $reason]) {
+            try {
+                PlainData::of(data: $data, format: 'json', depth: $depth);
+                self::fail('Invalid plain data was accepted.');
+            } catch (UnencodableDataException $error) {
+                self::assertSame($path, $error->path);
+                self::assertStringContainsString($reason, $error->getMessage());
+            }
+        }
+    }
+
+    #[Test]
     public function serializableDataCountsAsALevel(): void
     {
         $this->expectException(UnencodableDataException::class);

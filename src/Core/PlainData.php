@@ -48,37 +48,100 @@ final class PlainData
      */
     public static function of(array $data, string $format, int $depth): array
     {
-        return self::items(items: $data, walk: [$format, $depth, []], path: '', level: 1);
+        self::assertDepth(format: $format, path: '', depth: $depth, level: 1);
+
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, array<array-key, mixed>, list<int>, array-key}> $parents */
+        $parents = [];
+        $keys = array_keys($data);
+        $cursor = 0;
+        $path = '';
+        $plain = [];
+        $ids = [];
+
+        while (true) {
+            if ($cursor === count($keys)) {
+                if ($parents === []) {
+                    return $plain;
+                }
+
+                $completed = $plain;
+                [$data, $keys, $cursor, $path, $plain, $ids, $key] = array_pop($parents);
+                $plain[$key] = $completed;
+                continue;
+            }
+
+            $key = $keys[$cursor++];
+            /** @var mixed $item Psalm reports MixedAssignment for narrowed mixed values (E-077) */
+            $item = $data[$key];
+            if ($item === null || is_scalar($item)) {
+                if (is_float($item) && !is_finite($item)) {
+                    throw UnencodableDataException::floatNotFinite(format: $format, path: self::join($path, $key));
+                }
+
+                $plain[$key] = $item;
+                continue;
+            }
+
+            $at = self::join($path, $key);
+            $branch = self::branch(value: $item, format: $format, path: $at, ids: $ids);
+            if ($branch === null) {
+                $plain[$key] = self::nonContainer(value: $item, format: $format, path: $at);
+                continue;
+            }
+
+            self::assertDepth(format: $format, path: $at, depth: $depth, level: count($parents) + 2);
+
+            // Retain only unfinished parents and their active object paths.
+            $parents[] = [$data, $keys, $cursor, $path, $plain, $ids, $key];
+            [$data, $ids] = $branch;
+            $keys = array_keys($data);
+            $cursor = 0;
+            $path = $at;
+            $plain = [];
+        }
     }
 
     /**
      * Returns the path of the first string or key that is not valid UTF-8,
      * or null when every one is.
-     *
      * @param array<array-key, mixed> $data
      */
     public static function firstInvalidUtf8(array $data, string $path = ''): ?string
     {
-        /** @var mixed $item Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        foreach ($data as $key => $item) {
-            $at = self::join($path, $key);
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string}> $parents */
+        $parents = [];
+        $keys = array_keys($data);
+        $cursor = 0;
 
-            if (is_string($key) && !mb_check_encoding($key, 'UTF-8')) {
+        while (true) {
+            if ($cursor === count($keys)) {
+                if ($parents === []) {
+                    return null;
+                }
+
+                [$data, $keys, $cursor, $path] = array_pop($parents);
+                continue;
+            }
+
+            $key = $keys[$cursor++];
+            $at = self::join($path, $key);
+            if (self::invalidText($key) || self::invalidText($data[$key])) {
                 return $at;
             }
 
-            $found = match (true) {
-                is_string($item) => mb_check_encoding($item, 'UTF-8') ? null : $at,
-                is_array($item) => self::firstInvalidUtf8($item, $at),
-                default => null,
-            };
-
-            if ($found !== null) {
-                return $found;
+            if (is_array($data[$key])) {
+                $parents[] = [$data, $keys, $cursor, $path];
+                $data = $data[$key];
+                $keys = array_keys($data);
+                $cursor = 0;
+                $path = $at;
             }
         }
+    }
 
-        return null;
+    private static function invalidText(mixed $value): bool
+    {
+        return is_string($value) && !mb_check_encoding($value, 'UTF-8');
     }
 
     public static function join(string $path, int|string $key): string
@@ -87,61 +150,41 @@ final class PlainData
     }
 
     /**
-     * @param array<array-key, mixed>          $items
-     * @param array{string, int, list<int>}    $walk  format, depth limit, ids of the objects on the path
-     *
-     * @return array<array-key, mixed>
+     * @param list<int> $ids active SerializableData object identities
+     * @return array{array<array-key, mixed>, list<int>}|null
      */
-    private static function items(array $items, array $walk, string $path, int $level): array
+    private static function branch(mixed $value, string $format, string $path, array $ids): ?array
     {
-        if ($level > $walk[1]) {
-            throw UnencodableDataException::nestsTooDeep(format: $walk[0], path: $path, depth: $walk[1]);
+        if (is_array($value)) {
+            return [$value, $ids];
         }
 
-        $plain = [];
-
-        /** @var mixed $item Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        foreach ($items as $key => $item) {
-            $plain += [$key => self::value(value: $item, walk: $walk, path: self::join($path, $key), level: $level)];
+        if ($value instanceof BackedEnum || !$value instanceof SerializableData) {
+            return null;
         }
 
-        return $plain;
+        $id = spl_object_id($value);
+        if (in_array(needle: $id, haystack: $ids, strict: true)) {
+            throw UnencodableDataException::referenceCycle(format: $format, path: $path);
+        }
+
+        return [get_object_vars($value), [...$ids, $id]];
     }
 
-    /**
-     * @param array{string, int, list<int>} $walk
-     */
-    private static function value(mixed $value, array $walk, string $path, int $level): mixed
+    private static function assertDepth(string $format, string $path, int $depth, int $level): void
     {
-        if (is_float($value) && !is_finite($value)) {
-            throw UnencodableDataException::floatNotFinite(format: $walk[0], path: $path);
+        if ($level > $depth) {
+            throw UnencodableDataException::nestsTooDeep(format: $format, path: $path, depth: $depth);
         }
+    }
 
+    private static function nonContainer(mixed $value, string $format, string $path): int|string
+    {
         return match (true) {
-            $value === null, is_scalar($value) => $value,
-            is_array($value) => self::items(items: $value, walk: $walk, path: $path, level: $level + 1),
             $value instanceof BackedEnum => $value->value,
-            $value instanceof SerializableData => self::serializable(object: $value, walk: $walk, path: $path, level: $level),
-            $value instanceof UnitEnum => throw UnencodableDataException::enumCaseWithoutValue(format: $walk[0], path: $path, enum: $value::class),
-            is_object($value) => throw UnencodableDataException::objectNotPlain(format: $walk[0], path: $path, class: $value::class),
-            default => throw UnencodableDataException::typeNotEncodable(format: $walk[0], path: $path, givenType: get_debug_type($value)),
+            $value instanceof UnitEnum => throw UnencodableDataException::enumCaseWithoutValue(format: $format, path: $path, enum: $value::class),
+            is_object($value) => throw UnencodableDataException::objectNotPlain(format: $format, path: $path, class: $value::class),
+            default => throw UnencodableDataException::typeNotEncodable(format: $format, path: $path, givenType: get_debug_type($value)),
         };
     }
-
-    /**
-     * @param array{string, int, list<int>} $walk
-     *
-     * @return array<array-key, mixed>
-     */
-    private static function serializable(SerializableData $object, array $walk, string $path, int $level): array
-    {
-        $id = spl_object_id($object);
-
-        if (in_array(needle: $id, haystack: $walk[2], strict: true)) {
-            throw UnencodableDataException::referenceCycle(format: $walk[0], path: $path);
-        }
-
-        return self::items(items: get_object_vars($object), walk: [$walk[0], $walk[1], [...$walk[2], $id]], path: $path, level: $level + 1);
-    }
-
 }
