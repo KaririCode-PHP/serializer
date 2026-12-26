@@ -176,6 +176,40 @@ No tracked source, policy, or scanner rule was altered. The ordinary
 `composer security` invocation completed both audits with no advisories;
 that is not a substitute for a complete isolated §24 run.
 
+## Reproducible mutation anomaly disposition
+
+The exact published runtime revision `f0b52c4a70e268dd4303ade1c6ea1c61aa9e6858`
+was re-evaluated using admitted DevKit 1.13.0, PHP 8.4.29 and Infection
+0.35.10, with unchanged source, lock, memory limit and thresholds.
+The two commands differed only in concurrency:
+
+- `kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0 --log-verbosity=all` (8 threads);
+- `kcode run infection --threads=1 --only-covering-test-cases --no-progress --show-mutations=0 --log-verbosity=all` (1 thread).
+
+Both exited zero and produced identical IDs for all 30 escaped, 18 errored
+and 5 timed-out mutants (1,647 directly killed of 1,700, tool MSI and
+covered-code MSI 98.24%, MCC 100%, conservative direct-kill ratio 96.88%).
+The earlier campaign had 17 errors and one additional direct kill.
+The earlier default-verbosity log does not identify all errored mutants;
+the two full-verbosity repetitions establish the reproducible breakdown
+without retroactively relabelling the earlier result.
+
+| Observed classification | Mutants | Disposition |
+|---|---:|---|
+| Mutation-only PHP memory exhaustion | 17 | Five AttributeSerializer identity/cycle mutations, nine CsvReader progress or record-boundary mutations, one PlainData cursor mutation, two StrictJsonReader cursor assignments. Both runs terminated with the PHP memory-limit fatal; no limit was raised. |
+| Mutation-only PHP language fatal | 1 | CanonicalNumber concatenation mutation generated an unsupported unparenthesized conditional expression; PHP refused it. |
+| Mutation-only process timeouts | 5 | CanonicalJson cursor increment removal, three CsvReader progress/boundary mutations, StrictJsonReader cursor decrement. All five IDs reproduced with one and eight workers. |
+| Escaped | 30 | Unchanged; this disposition does not declare them equivalent or killed. |
+
+The unmutated post-campaign control passed 746 tests and 28,251 assertions
+with exit zero. The observed error and timeout outcomes remain recorded as
+such; neither is reclassified as a direct test kill. Full paired logs,
+per-mutant IDs and observations, exit codes and digest manifest are retained
+in evidence archive SHA-256
+`e6a603157536c6ea819ea19a0d7d700d6d9e21e3f6c3e6e33e78c7274729db30`.
+This closes the identified anomaly investigation, not the independent
+no-P0 review or unrelated admission gates.
+
 ## Reproduction and provenance
 
 - Admitted [DevKit 1.13.0](https://github.com/KaririCode-PHP/devkit/releases/tag/v1.13.0),
@@ -207,6 +241,8 @@ that is not a substitute for a complete isolated §24 run.
   passed all three jobs in [run 51989461074](https://github.com/KaririCode-PHP/serializer/actions/runs/51989461074).
   The current runtime revision passed all three jobs in
   [run 51991309306](https://github.com/KaririCode-PHP/serializer/actions/runs/51991309306).
+  The identity-map documentation revision `6e90f2c00545e04210aeea28d4d74a46c41c0cf0` also passed all three jobs in
+  [run 51992104551](https://github.com/KaririCode-PHP/serializer/actions/runs/51992104551).
 - Current exact local candidate artifact SHA-256
   `0ed95dbb6deb7604fa603ad404028685f878b8016d4a7a91b324a3c338b32458`.
   The separate ordinary Composer security log SHA-256 is
