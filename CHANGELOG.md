@@ -11,6 +11,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   observations and all existing refusals.
 - Traverse query-string bracket paths iteratively, preserving declared depth,
   named-key replacement, native numeric append order and overflow refusal.
+- Write canonical JSON using explicit container traversal, preserving canonical
+  bytes, depth limits and first-error paths without recursive PHP call frames.
 
 - Confine the existing read-only workflow token to DevKit tag metadata requests;
   reject denied and redirected responses without relaxing provenance checks.

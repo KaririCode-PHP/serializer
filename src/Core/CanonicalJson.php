@@ -51,21 +51,61 @@ final class CanonicalJson
      */
     public static function of(JsonObject|array|string|int|float|bool|null $value, int $depth = 512): string
     {
-        return self::value(value: $value, depth: $depth, path: '', level: 1);
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, bool}> $frames */
+        $frames = [];
+        $written = self::append(value: $value, depth: $depth, path: '', frames: $frames);
+
+        // Visit one child at a time in canonical order. Unfinished containers
+        // retain the original path and next key without recursive call frames.
+        while ($frames !== []) {
+            [$members, $names, $cursor, $path, $object] = array_pop($frames);
+            if ($cursor === count($names)) {
+                $written .= $object ? '}' : ']';
+                continue;
+            }
+
+            $name = $names[$cursor];
+            $frames[] = [$members, $names, $cursor + 1, $path, $object];
+            $at = PlainData::join($path, $name);
+            if ($cursor !== 0) {
+                $written .= ',';
+            }
+            if ($object) {
+                $written .= self::text((string) $name, $at) . ':';
+            }
+
+            $written .= self::append(value: $members[$name], depth: $depth, path: $at, frames: $frames);
+        }
+
+        return $written;
     }
 
-    private static function value(mixed $value, int $depth, string $path, int $level): string
+    /**
+     * @param list<array{array<array-key, mixed>, list<array-key>, int, string, bool}> $frames
+     */
+    private static function append(mixed $value, int $depth, string $path, array &$frames): string
     {
         if ($value instanceof JsonObject) {
-            return self::object(members: $value->members, depth: $depth, path: $path, level: $level);
+            $members = $value->members;
+            $object = true;
+        } elseif (is_array($value)) {
+            $members = $value;
+            $object = !array_is_list($value);
+        } else {
+            return self::scalar($value, $path);
         }
 
-        if (is_array($value)) {
-            return array_is_list($value)
-                ? self::items(items: $value, depth: $depth, path: $path, level: $level)
-                : self::object(members: $value, depth: $depth, path: $path, level: $level);
+        if (count($frames) >= $depth) {
+            throw UnencodableDataException::nestsTooDeep(format: self::FORMAT, path: $path, depth: $depth);
         }
 
+        $frames[] = [$members, $object ? self::sortedNames($members) : array_keys($members), 0, $path, $object];
+
+        return $object ? '{' : '[';
+    }
+
+    private static function scalar(mixed $value, string $path): string
+    {
         return match (true) {
             is_string($value) => self::text($value, $path),
             is_int($value) => self::integer($value, $path),
@@ -74,44 +114,6 @@ final class CanonicalJson
             $value === null => 'null',
             default => throw UnencodableDataException::typeNotEncodable(format: self::FORMAT, path: $path, givenType: get_debug_type($value)),
         };
-    }
-
-    /**
-     * @param array<array-key, mixed> $members
-     */
-    private static function object(array $members, int $depth, string $path, int $level): string
-    {
-        if ($level > $depth) {
-            throw UnencodableDataException::nestsTooDeep(format: self::FORMAT, path: $path, depth: $depth);
-        }
-
-        $written = [];
-
-        foreach (self::sortedNames($members) as $name) {
-            $at = PlainData::join($path, $name);
-            $written[] = self::text((string) $name, $at) . ':' . self::value(value: $members[$name], depth: $depth, path: $at, level: $level + 1);
-        }
-
-        return '{' . implode(',', $written) . '}';
-    }
-
-    /**
-     * @param list<mixed> $items
-     */
-    private static function items(array $items, int $depth, string $path, int $level): string
-    {
-        if ($level > $depth) {
-            throw UnencodableDataException::nestsTooDeep(format: self::FORMAT, path: $path, depth: $depth);
-        }
-
-        $written = [];
-
-        /** @var mixed $item Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        foreach ($items as $index => $item) {
-            $written[] = self::value(value: $item, depth: $depth, path: PlainData::join($path, $index), level: $level + 1);
-        }
-
-        return '[' . implode(',', $written) . ']';
     }
 
     /**

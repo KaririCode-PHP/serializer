@@ -132,6 +132,88 @@ final class CanonicalJsonTest extends TestCase
         CanonicalJson::of($loop);
     }
 
+    #[Test]
+    public function configuredDeepContainersRetainTheirCanonicalBytesAndTypes(): void
+    {
+        $value = 1.0;
+        $expected = '1';
+
+        for ($level = 0; $level < 1024; ++$level) {
+            if (0 === $level % 2) {
+                $value = new JsonObject(['é' => $value, '0' => 'tail']);
+                $expected = '{"0":"tail","é":' . $expected . '}';
+            } else {
+                $value = [$value, -0.0];
+                $expected = '[' . $expected . ',0]';
+            }
+
+            if (511 === $level) {
+                self::assertSame($expected, CanonicalJson::of($value));
+            }
+        }
+
+        self::assertSame($expected, CanonicalJson::of(value: $value, depth: 1024));
+    }
+
+    #[Test]
+    public function aDeepScalarErrorRetainsItsCompletePath(): void
+    {
+        $value = INF;
+        for ($level = 0; $level < 512; ++$level) {
+            $value = new JsonObject(['0' => $value]);
+        }
+
+        try {
+            CanonicalJson::of($value);
+            self::fail('A non-finite value was written.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame(str_repeat('0.', 511) . '0', $error->path);
+            self::assertStringContainsString('a float that is not finite', $error->getMessage());
+        }
+    }
+
+    /** @return iterable<string, array{array<array-key, mixed>, int<1, 2147483647>, string, string}> */
+    public static function firstFailures(): iterable
+    {
+        yield 'first sorted value before later invalid key' => [["z\xFF" => 1, 'a' => INF], 512, 'a', 'a float that is not finite'];
+        yield 'first sorted invalid key before later bad value' => [['z' => INF, "a\xFF" => 1], 512, "a\xFF", 'a string or key that is not UTF-8'];
+        yield 'key is checked before forbidden child depth' => [["a\xFF" => []], 1, "a\xFF", 'a string or key that is not UTF-8'];
+        yield 'container depth precedes its own invalid key' => [['outer' => ["a\xFF" => INF]], 1, 'outer', 'nesting deeper than the depth limit (1)'];
+        yield 'list order precedes later nested failure' => [[['bad' => INF], ["a\xFF" => 0]], 512, '0.bad', 'a float that is not finite'];
+    }
+
+    /**
+     * @param array<array-key, mixed> $value
+     * @param int<1, 2147483647> $depth
+     */
+    #[Test]
+    #[DataProvider('firstFailures')]
+    public function theFirstFailureFollowsCanonicalTraversalOrder(array $value, int $depth, string $path, string $reason): void
+    {
+        try {
+            CanonicalJson::of(value: $value, depth: $depth);
+            self::fail('An invalid value was written.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame($path, $error->path);
+            self::assertStringContainsString($reason, $error->getMessage());
+        }
+    }
+
+    #[Test]
+    public function aReferenceCycleReportsTheFirstForbiddenContainerPath(): void
+    {
+        $loop = [];
+        $loop['self'] = &$loop;
+
+        try {
+            CanonicalJson::of(value: $loop, depth: 4);
+            self::fail('A cyclic array was written.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('self.self.self.self', $error->path);
+            self::assertStringContainsString('nesting deeper than the depth limit (4)', $error->getMessage());
+        }
+    }
+
     /**
      * Floats whose text is an integer, past PHP's range too: what is written
      * is read, and has the same text again.
