@@ -19,9 +19,9 @@ concurrency:
 env:
   CONFIG_SHA256: '6e011efb01895c46333cad840124ddb5e1cf04379b54b3f3c28ce5f37d9dea03'
   POLICY_SHA256: '7ea49710bc6e7d638b83fec1c08efb065a69e2e5865c3d37f87d8bfd4528dbf2'
-  CANDIDATE: 'c2b7276d46bde5d01c4d195a38018a5571e7a93b'
-  CANDIDATE_TREE: '0b7e89617d4a2f87f3805309dfd2c7aca54f0422'
-  CANDIDATE_SOURCE_SHA: 'bd9be6c177ea3a43694a6acdd01a648af2c5a152138632525a2a4dc7a253620a'
+  CANDIDATE: '37851188e8afb47cf13646fb518a740e539af979'
+  CANDIDATE_TREE: '8ae587aaed7f131c379b519380dc088042589e5c'
+  CANDIDATE_SOURCE_SHA: '872f650a02296060dca1936934322b625909d9d42a163924748ca55ebe1b0628'
   GH_CLI_VERSION: '2.108.0'
   GH_CLI_SHA256: '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e'
   KCODE_TAG_OBJECT: 'dc82b211ad8c33d96e0dd60007defe4b4eb35d28'
@@ -44,7 +44,7 @@ jobs:
           persist-credentials: false
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
         with:
-          ref: c2b7276d46bde5d01c4d195a38018a5571e7a93b
+          ref: 37851188e8afb47cf13646fb518a740e539af979
           path: candidate
           persist-credentials: false
       - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
