@@ -6,6 +6,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Traverse strict JSON with explicit container frames instead of recursive PHP
+  calls, preserving the declared depth, decoded values, original number
+  observations and all existing refusals.
+
 - Confine the existing read-only workflow token to DevKit tag metadata requests;
   reject denied and redirected responses without relaxing provenance checks.
 

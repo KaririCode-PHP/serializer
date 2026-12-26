@@ -113,61 +113,91 @@ final class StrictJsonReader
     {
         $this->skipSpace();
 
+        return $this->startsContainer() ? $this->container() : $this->scalar();
+    }
+
+    /**
+     * The grammar and depth have already been checked by json_validate().
+     * An explicit frame stack retains unfinished containers instead of
+     * consuming PHP call frames for each nesting level.
+     *
+     * @return JsonObject|list<mixed>
+     */
+    private function container(): JsonObject|array
+    {
+        $frame = $this->openContainer();
+        $parents = [];
+
+        while (true) {
+            if ($this->closes($frame->closingBracket)) {
+                $value = $frame->complete();
+                if ([] === $parents) {
+                    return $value;
+                }
+
+                $frame = array_pop($parents);
+                $this->place($frame, $value);
+                continue;
+            }
+
+            $this->beginChild($frame);
+            if ($this->startsContainer()) {
+                $parents[] = $frame;
+                $frame = $this->openContainer();
+                continue;
+            }
+
+            $this->place($frame, $this->scalar());
+        }
+    }
+
+    private function startsContainer(): bool
+    {
+        $character = $this->json[$this->position];
+
+        return '{' === $character || '[' === $character;
+    }
+
+    private function openContainer(): JsonContainerFrame
+    {
+        $closingBracket = '{' === $this->json[$this->position++] ? '}' : ']';
+
+        return new JsonContainerFrame($closingBracket);
+    }
+
+    private function beginChild(JsonContainerFrame $frame): void
+    {
+        if ('}' === $frame->closingBracket) {
+            $offset = $this->position;
+            $name = $this->text();
+            if (!$frame->beginMember($name)) {
+                throw MalformedPayloadException::jsonRepeatsAName(format: $this->format, offset: $offset);
+            }
+
+            $this->skipSpace();
+            ++$this->position; // the colon
+        }
+
+        $this->observations?->enter($frame->segment());
+        $this->skipSpace();
+    }
+
+    /** @param JsonObject|list<mixed>|string|int|float|bool|null $value */
+    private function place(JsonContainerFrame $frame, JsonObject|array|string|int|float|bool|null $value): void
+    {
+        $frame->append($value);
+        $this->observations?->leave();
+    }
+
+    private function scalar(): string|int|float|bool|null
+    {
         return match ($this->json[$this->position]) {
-            '{' => $this->object(),
-            '[' => $this->items(),
             '"' => $this->text(),
             't' => $this->literal(length: 4, value: true),
             'f' => $this->literal(length: 5, value: false),
             'n' => $this->literal(length: 4, value: null),
             default => $this->number(),
         };
-    }
-
-    private function object(): JsonObject
-    {
-        $members = [];
-        ++$this->position;
-
-        while (!$this->closes('}')) {
-            $offset = $this->position;
-            $name = $this->text();
-
-            if (array_key_exists($name, $members)) {
-                throw MalformedPayloadException::jsonRepeatsAName(format: $this->format, offset: $offset);
-            }
-
-            $this->skipSpace();
-            ++$this->position; // the colon
-            $members[$name] = null === $this->observations ? $this->value() : $this->observedValue($name);
-        }
-
-        return new JsonObject($members);
-    }
-
-    /**
-     * @return list<mixed>
-     */
-    private function items(): array
-    {
-        $items = [];
-        ++$this->position;
-
-        while (!$this->closes(']')) {
-            $items[] = null === $this->observations ? $this->value() : $this->observedValue(count($items));
-        }
-
-        return $items;
-    }
-
-    /** @return JsonObject|list<mixed>|string|int|float|bool|null */
-    private function observedValue(string|int $segment): JsonObject|array|string|int|float|bool|null
-    {
-        $this->observations?->enter($segment);
-        $value = $this->value();
-        $this->observations?->leave();
-
-        return $value;
     }
 
     /**
