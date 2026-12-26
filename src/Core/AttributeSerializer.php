@@ -79,7 +79,8 @@ final readonly class AttributeSerializer
     public function serialize(object $object, ?string $format = null, array $groups = [], array $parameters = []): SerializationResult
     {
         $format ??= $this->engine->configuration->defaultFormat;
-        $data = $this->data(object: $object, walk: [$format, $groups, []], path: '')
+        $depth = (new FormatContext($format, $parameters))->intParameter(name: 'depth', default: 512, minimum: 1, maximum: 2_147_483_647);
+        $data = $this->data(object: $object, walk: [$format, $groups], depth: $depth)
             ?? throw InvalidAttributeException::undeclared($object::class);
 
         return $this->engine->serialize(data: $data, format: $format, parameters: $parameters);
@@ -132,11 +133,10 @@ final readonly class AttributeSerializer
     }
 
     /**
-     * @param array{string, list<string>, list<int>} $walk the format, the groups, the ids of the objects on the path
-     *
-     * @return array<string, mixed>|null null when the object declares no #[Serialize]
+     * @param array{string, list<string>} $walk format and selected groups
+     * @return array<array-key, mixed>|null null when the object declares no #[Serialize]
      */
-    private function data(object $object, array $walk, string $path): ?array
+    private function data(object $object, array $walk, int $depth): ?array
     {
         $properties = $this->inspect($object, $walk[1]);
 
@@ -144,42 +144,92 @@ final readonly class AttributeSerializer
             return null;
         }
 
-        $walk = [$walk[0], $walk[1], [...$walk[2], spl_object_id($object)]];
-        $data = [];
-
-        /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        foreach ($properties->values() as $name => $value) {
-            $data += [$name => $this->nested(value: $value, walk: $walk, path: PlainData::join($path, $name))];
-        }
-
-        return $data;
+        return $this->collect(data: $properties->values(), walk: $walk, depth: $depth, root: spl_object_id($object));
     }
 
     /**
-     * @param array{string, list<string>, list<int>} $walk
+     * @param array<array-key, mixed> $data
+     * @param array{string, list<string>} $walk
+     * @return array<array-key, mixed>
      */
-    private function nested(mixed $value, array $walk, string $path): mixed
+    private function collect(array $data, array $walk, int $depth, int $root): array
     {
-        if (is_array($value)) {
-            $items = [];
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, array<array-key, mixed>, ?int, array-key}> $parents */
+        $parents = [];
+        $keys = array_keys($data);
+        $cursor = 0;
+        $path = '';
+        $plain = [];
+        /** @var array<int, true> $ids */
+        $ids = [$root => true];
 
-            /** @var mixed $item Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-            foreach ($value as $key => $item) {
-                $items += [$key => $this->nested(value: $item, walk: $walk, path: PlainData::join($path, $key))];
+        while (true) {
+            if ($cursor === count($keys)) {
+                if ($parents === []) {
+                    return $plain;
+                }
+
+                $completed = $plain;
+                [$data, $keys, $cursor, $path, $plain, $owner, $key] = array_pop($parents);
+                if ($owner !== null) {
+                    unset($ids[$owner]);
+                }
+                $plain[$key] = $completed;
+                continue;
             }
 
-            return $items;
+            $key = $keys[$cursor++];
+            /** @var mixed $value Psalm reports MixedAssignment for narrowed mixed values (E-077) */
+            $value = $data[$key];
+            $at = PlainData::join($path, $key);
+            $branch = $this->branch(value: $value, walk: $walk, path: $at, ids: $ids);
+            if ($branch === null) {
+                $plain += [$key => $value];
+                continue;
+            }
+
+            if (count($parents) + 2 > $depth) {
+                throw UnencodableDataException::nestsTooDeep(format: $walk[0], path: $at, depth: $depth);
+            }
+
+            [$child, $owner] = $branch;
+            $parents[] = [$data, $keys, $cursor, $path, $plain, $owner, $key];
+            $data = $child;
+            $keys = array_keys($data);
+            $cursor = 0;
+            $path = $at;
+            $plain = [];
+        }
+    }
+
+    /**
+     * @param array{string, list<string>} $walk
+     * @param array<int, true> $ids
+     * @return array{array<array-key, mixed>, ?int}|null
+     */
+    private function branch(mixed $value, array $walk, string $path, array &$ids): ?array
+    {
+        if (is_array($value)) {
+            return [$value, null];
         }
 
         if (!is_object($value) || $value instanceof UnitEnum) {
-            return $value;
+            return null;
         }
 
-        if (in_array(needle: spl_object_id($value), haystack: $walk[2], strict: true)) {
+        $id = spl_object_id($value);
+        if (isset($ids[$id])) {
             throw UnencodableDataException::referenceCycle(format: $walk[0], path: $path);
         }
 
-        return $this->data(object: $value, walk: $walk, path: $path) ?? $value;
+        $properties = $this->inspect($value, $walk[1]);
+        if (!$properties->declared()) {
+            return null;
+        }
+
+        $ids[$id] = true;
+
+        return [$properties->values(), $id];
     }
 
     /**

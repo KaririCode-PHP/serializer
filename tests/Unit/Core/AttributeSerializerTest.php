@@ -126,6 +126,54 @@ final class AttributeSerializerTest extends TestCase
     }
 
     #[Test]
+    public function aDeepObjectChainWithinTheDepthLimitIsSerialized(): void
+    {
+        $root = new Node();
+        $tail = $root;
+        for ($i = 1; $i < 300; ++$i) {
+            $tail->next = new Node();
+            $tail = $tail->next;
+        }
+
+        $expected = str_repeat('{"label":"node","next":', 299)
+            . '{"label":"node","next":null,"children":[]}'
+            . str_repeat(',"children":[]}', 299);
+        self::assertSame($expected, $this->serializer->serialize($root, 'json', [], ['depth' => 301])->payload);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aDeepObjectChainBeyondTheDepthLimitIsRefused(): void
+    {
+        $root = new Node();
+        $tail = $root;
+        for ($i = 1; $i < 513; ++$i) {
+            $tail->next = new Node();
+            $tail = $tail->next;
+        }
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('nesting deeper than the depth limit (512)');
+        $this->serializer->serialize($root, 'json');
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function theDepthLimitAlsoAppliesToArraysOfAttributedProperties(): void
+    {
+        $root = new Node();
+        $root->children = [['nested' => []]];
+        self::assertSame(
+            '{"label":"node","next":null,"children":[{"nested":[]}]}',
+            $this->serializer->serialize($root, 'json', [], ['depth' => 4])->payload,
+        );
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('nesting deeper than the depth limit (3) at "children.0.nested"');
+        $this->serializer->serialize($root, 'json', [], ['depth' => 3]);
+    }
+
+    #[Test]
     #[Group('fail-closed')]
     public function aCycleOfObjectsIsRefused(): void
     {
