@@ -238,6 +238,97 @@ final class AttributeSerializerTest extends TestCase
     }
 
     #[Test]
+    public function deepHydrationPreservesTheTargetAndApplierOrder(): void
+    {
+        $target = new Node();
+        $tail = $target;
+        for ($i = 1; $i < 512; ++$i) {
+            $tail->next = new Node();
+            $tail = $tail->next;
+        }
+
+        $payload = str_repeat('{"next":', 511) . '{"label":"leaf"}' . str_repeat('}', 511);
+        $copy = $this->serializer->deserialize($payload, $target, 'json');
+        $original = $target;
+        for ($i = 1; $i < 512; ++$i) {
+            self::assertNotSame($original, $copy);
+            self::assertInstanceOf(Node::class, $original->next);
+            self::assertInstanceOf(Node::class, $copy->next);
+            $original = $original->next;
+            $copy = $copy->next;
+        }
+
+        self::assertSame('leaf', $copy->label);
+        self::assertSame('node', $original->label);
+        self::assertCount(512, $this->applier->applied);
+        self::assertSame(['label' => 'leaf'], $this->applier->applied[0]);
+        self::assertSame(['next' => $copy], $this->applier->applied[1]);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function recursiveHydrationOfTheSameTargetAndPayloadIsRefused(): void
+    {
+        $target = new Node();
+        $target->next = $target;
+        $data = [];
+        $data['next'] = &$data;
+
+        try {
+            $this->serializer->hydrate($data, $target);
+            self::fail('The repeated active payload and target must be refused.');
+        } catch (PayloadMismatchException $error) {
+            self::assertSame('next.next', $error->path);
+            self::assertSame(Node::class . '::$next', $error->property);
+            self::assertSame('array', $error->givenType);
+            self::assertSame([], $this->applier->applied);
+            self::assertSame($target, $target->next);
+        }
+    }
+
+    #[Test]
+    public function finiteHydrationOfACyclicTargetRemainsSupported(): void
+    {
+        $target = new Node();
+        $target->next = $target;
+        $copy = $this->serializer->hydrate(['next' => ['label' => 'leaf']], $target);
+
+        self::assertNotSame($target, $copy);
+        self::assertInstanceOf(Node::class, $copy->next);
+        self::assertSame('leaf', $copy->next->label);
+        self::assertSame('node', $target->label);
+        self::assertSame($target, $target->next);
+    }
+
+    #[Test]
+    public function sharedReferencesAcrossSiblingPropertiesAreNotCycles(): void
+    {
+        $node = new Node();
+        $target = new class ($node) {
+            #[Serialize]
+            public Node $left;
+
+            #[Serialize]
+            public Node $right;
+
+            public function __construct(Node $node)
+            {
+                $this->left = $node;
+                $this->right = $node;
+            }
+        };
+        $shared = ['label' => 'leaf'];
+        $data = ['left' => &$shared, 'right' => &$shared];
+        $copy = $this->serializer->hydrate($data, $target);
+
+        self::assertSame('leaf', $copy->left->label);
+        self::assertSame('leaf', $copy->right->label);
+        self::assertNotSame($copy->left, $copy->right);
+        self::assertSame('node', $target->left->label);
+        self::assertSame($target->left, $target->right);
+    }
+
+    #[Test]
     #[Group('fail-closed')]
     public function groupsLimitWhatAPayloadMaySet(): void
     {

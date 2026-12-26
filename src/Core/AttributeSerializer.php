@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Core;
 
+use Generator;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Inspection\PropertyChangeApplier;
 use KaririCode\Contract\Inspection\PropertyInspector;
@@ -13,6 +14,7 @@ use KaririCode\Serializer\Exception\PayloadMismatchException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use KaririCode\Serializer\Core\Result\SerializationResult;
 use ReflectionProperty;
+use ReflectionReference;
 use UnitEnum;
 
 // ── Core: AttributeSerializer ────────────────────────────────────────
@@ -105,7 +107,9 @@ final readonly class AttributeSerializer
     /**
      * Writes the values the data holds for the target's #[Serialize]
      * properties into a copy of the target: the end of a pipeline that
-     * deserialized, sanitized and validated a payload.
+     * deserialized, sanitized and validated a payload. The map must be
+     * finite; a repeated active reference/target pair is refused rather
+     * than traversed indefinitely.
      *
      * @template T of object
      *
@@ -117,7 +121,7 @@ final readonly class AttributeSerializer
      */
     public function hydrate(array $data, object $target, array $groups = []): object
     {
-        return $this->apply(target: $target, data: $data, groups: $groups, path: '')
+        return $this->complete($this->apply(target: $target, data: $data, groups: $groups, path: ''), $groups)
             ?? throw InvalidAttributeException::undeclared($target::class);
     }
 
@@ -234,14 +238,51 @@ final readonly class AttributeSerializer
 
     /**
      * @template T of object
-     *
-     * @param T                       $target
-     * @param array<array-key, mixed> $data
-     * @param list<string>            $groups
-     *
+     * @param Generator<int, array{object, array<array-key, mixed>, string, ?string, string}, ?object, T|null> $root
+     * @param list<string> $groups
      * @return T|null null when the target declares no #[Serialize]
      */
-    private function apply(object $target, array $data, array $groups, string $path): ?object
+    private function complete(Generator $root, array $groups): ?object
+    {
+        $frame = $root;
+        /** @var list<array{Generator<int, array{object, array<array-key, mixed>, string, ?string, string}, ?object, ?object>, ?string}> $parents */
+        $parents = [];
+        /** @var array<string, true> $active */
+        $active = [];
+
+        while (true) {
+            $next = $frame->current();
+            if ($next === null) {
+                if ($parents === []) {
+                    return $root->getReturn();
+                }
+
+                $completed = $frame->getReturn();
+                [$frame, $owner] = array_pop($parents);
+                if ($owner !== null) {
+                    unset($active[$owner]);
+                }
+                $frame->send($completed);
+                continue;
+            }
+
+            [$child, $payload, $at, $identity, $property] = $next;
+            if ($identity !== null) {
+                $this->claimHydration(identity: $identity, path: $at, property: $property, active: $active);
+            }
+            $parents[] = [$frame, $identity];
+            $frame = $this->apply(target: $child, data: $payload, groups: $groups, path: $at);
+        }
+    }
+
+    /**
+     * @template T of object
+     * @param T $target
+     * @param array<array-key, mixed> $data
+     * @param list<string> $groups
+     * @return Generator<int, array{object, array<array-key, mixed>, string, ?string, string}, ?object, T|null>
+     */
+    private function apply(object $target, array $data, array $groups, string $path): Generator
     {
         $properties = SerializedProperties::of(target: $target, groups: $groups);
 
@@ -262,13 +303,28 @@ final readonly class AttributeSerializer
             $value = $data[$name];
 
             if (is_object($current[$name]) && is_array($value)) {
-                $value = $this->apply(target: $current[$name], data: $value, groups: $groups, path: $at) ?? $value;
+                $reference = ReflectionReference::fromArrayElement($data, $name);
+                $identity = $reference === null ? null : spl_object_id($current[$name]) . ':' . bin2hex($reference->getId());
+                $nested = yield [$current[$name], $value, $at, $identity, $target::class . '::$' . $property];
+                $value = $nested ?? $value;
             }
 
             $copy = $this->write(target: $copy, property: $property, value: $value, path: $at);
         }
 
         return $copy;
+    }
+
+    /**
+     * @param array<string, true> $active
+     */
+    private function claimHydration(string $identity, string $path, string $property, array &$active): void
+    {
+        if (isset($active[$identity])) {
+            throw PayloadMismatchException::doesNotFit(path: $path, property: $property, type: 'array');
+        }
+
+        $active[$identity] = true;
     }
 
     /**
