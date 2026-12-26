@@ -1,0 +1,86 @@
+name: Owner-controlled Serializer G6 pilot
+
+# Temporary, independent draft PR. The selected candidate is never the
+# workflow source. This workflow grants no signing, publication or write rights.
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - '.github/workflows/g6-owner-pilot.yml'
+      - 'tools/experiments/serializer-g6-owner/**'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: serializer-g6-owner-pilot
+  cancel-in-progress: false
+
+env:
+  CONFIG_SHA256: '6e011efb01895c46333cad840124ddb5e1cf04379b54b3f3c28ce5f37d9dea03'
+  POLICY_SHA256: '7ea49710bc6e7d638b83fec1c08efb065a69e2e5865c3d37f87d8bfd4528dbf2'
+  CANDIDATE: 'f1d4057e67a25386323df1d1a42c88e08c11c4b6'
+  CANDIDATE_TREE: 'fd7a30b1c1b4cac12ffeff321ab94e453d2a7cb9'
+  CANDIDATE_SOURCE_SHA: '69a31c6f5f100f7ae6edee1ce983442c30327c32f17be986908e0d4112b744d1'
+  GH_CLI_VERSION: '2.108.0'
+  GH_CLI_SHA256: '09e70fd99387e52be0194131aafbac111d3404970ccc0a936f77654bba5f691e'
+  KCODE_TAG_OBJECT: 'dc82b211ad8c33d96e0dd60007defe4b4eb35d28'
+  KCODE_SOURCE_COMMIT: 'bc3bd674e5ec4aa685ead489cbe4174bf8d12015'
+  KCODE_BUNDLE_SHA256: '4ee022d1959399a0f6d206849b8ce113d790d77498372920b8a5a97d7d5b1c4e'
+  KCODE_VERSION: '1.13.0'
+  KCODE_SHA256: '5594bcd8dcb01f74155a41282680096c3c578caeeb72477f6441706279d9bbed'
+
+jobs:
+  scan:
+    name: Six-provider G6 on independently pinned candidate
+    if: github.event.pull_request.head.repo.full_name == 'KaririCode-PHP/serializer' && github.event.pull_request.head.ref == 'owner/g6-serializer-pilot-20261226' && github.event.pull_request.base.ref == 'main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: owner-control
+          persist-credentials: false
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: f1d4057e67a25386323df1d1a42c88e08c11c4b6
+          path: candidate
+          persist-credentials: false
+      - uses: shivammathur/setup-php@f3e473d116dcccaddc5834248c87452386958240
+        with:
+          php-version: '8.4'
+          tools: composer:2.11.4
+          coverage: none
+        env:
+          fail-fast: 'true'
+      - name: Check independent owner documents and source identity
+        env:
+          OWNER_REVISION: ${{ github.event.pull_request.head.sha }}
+        run: |
+          set -euo pipefail
+          [[ "$(git -C owner-control rev-parse HEAD)" == "$OWNER_REVISION" ]]
+          [[ "$OWNER_REVISION" != "$CANDIDATE" ]]
+          [[ "$(git -C candidate rev-parse HEAD)" == "$CANDIDATE" ]]
+          [[ "$(git -C candidate rev-parse HEAD^{tree})" == "$CANDIDATE_TREE" ]]
+          [[ -z "$(git -C candidate status --porcelain --untracked-files=all)" ]]
+          control=owner-control/tools/experiments/serializer-g6-owner
+          printf '%s  %s\n' "$CONFIG_SHA256" "$control/security-config.json" | sha256sum --check --strict
+          printf '%s  %s\n' "$POLICY_SHA256" "$control/security-policy.json" | sha256sum --check --strict
+      - name: Verify admitted DevKit and executable provenance
+        env:
+          KCODE_GITHUB_API_TOKEN: ${{ github.token }}
+        run: bash owner-control/tools/experiments/serializer-g6-owner/install-admitted-devkit.sh
+      - name: Provision independently pinned owner executables
+        run: bash owner-control/tools/experiments/serializer-g6-owner/prepare-tools.sh "$CONFIG_SHA256" "$POLICY_SHA256"
+      - name: Run all required G6 providers and recompute decision
+        run: |
+          bash owner-control/tools/experiments/serializer-g6-owner/run-g6.sh \
+            candidate "$CANDIDATE" "$CANDIDATE_TREE" "$CANDIDATE_SOURCE_SHA" "$CONFIG_SHA256" "$POLICY_SHA256"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: ${{ !cancelled() }}
+        with:
+          name: serializer-g6-owner-evidence
+          path: /tmp/kariricode-g6-owner/receipts/
+          if-no-files-found: error
+          retention-days: 14
