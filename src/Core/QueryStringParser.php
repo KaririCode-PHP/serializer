@@ -89,19 +89,65 @@ final class QueryStringParser
             return $value;
         }
 
+        $last = array_pop($segments);
+        /** @var list<array{array<array-key, mixed>, string}> $parents */
+        $parents = [];
         $array = is_array($current) ? $current : [];
-        $segment = array_shift($segments);
 
-        if ($segment !== '') {
-            return array_replace($array, [$segment => self::nest(current: $array[$segment] ?? null, segments: $segments, value: $value, format: $format)]);
+        // Descend once, retaining each unfinished parent instead of consuming
+        // call frames and copying the remaining path at every level.
+        foreach ($segments as $segment) {
+            $parents[] = [$array, $segment];
+            $array = self::nextBranch(array: $array, segment: $segment, format: $format);
         }
 
+        $segment = $last;
+        if ($segment === '') {
+            self::assertAppendAllowed(array: $array, format: $format);
+        }
+        $nested = $value;
+        while (true) {
+            if ($segment === '') {
+                $array[] = $nested;
+                $nested = $array;
+            } else {
+                $nested = array_replace($array, [$segment => $nested]);
+            }
+
+            if ($parents === []) {
+                return $nested;
+            }
+
+            [$array, $segment] = array_pop($parents);
+        }
+    }
+
+    /** @param array<array-key, mixed> $array */
+    private static function assertAppendAllowed(array $array, string $format): void
+    {
         if (array_key_exists(PHP_INT_MAX, $array)) {
             throw MalformedPayloadException::queryAppendsPastTheLastKey($format);
         }
+    }
 
-        $array[] = self::nest(current: null, segments: $segments, value: $value, format: $format);
+    /**
+     * @param array<array-key, mixed> $array
+     * @return array<array-key, mixed>
+     */
+    private static function nextBranch(array $array, string $segment, string $format): array
+    {
+        if ($segment === '') {
+            self::assertAppendAllowed(array: $array, format: $format);
 
-        return $array;
+            return [];
+        }
+
+        return self::arrayBranch($array[$segment] ?? null);
+    }
+
+    /** @return array<array-key, mixed> */
+    private static function arrayBranch(mixed $value): array
+    {
+        return is_array($value) ? $value : [];
     }
 }

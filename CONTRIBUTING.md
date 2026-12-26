@@ -1,15 +1,22 @@
 # Contributing to KaririCode Serializer
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the **KaririCode Specification V4.3.3**. A pull request is mergeable only
-when `composer check` passes.
+and the current [KaririCode Specification V4.10.0](https://github.com/KaririCode-PHP/specification/tree/2e04f0f1a913da6c5cb54253953eaa80fae3eb3e).
+A pull request is mergeable only after its exact candidate satisfies all
+applicable gates. `composer check` alone is not release admission.
 
 ## Requirements
 
 - PHP 8.4+ with the dom, libxml and mbstring extensions, and Composer 2
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.3.1, checked against its published SHA-256; pcov or Xdebug for mutation
-  testing
+  1.13.0, verified against its signed tag, pinned source commit, published
+  SHA-256 and build attestation using the CI installer; pcov or Xdebug for
+  mutation testing
+
+The read-only CI job token is confined to the two fixed public DevKit tag
+metadata requests. Asset downloads and the attestation verifier do not receive
+that token. Denied, redirected or unverifiable metadata stops installation;
+the synthetic transport test is not release-provenance evidence.
 
 ```bash
 git clone https://github.com/KaririCode-PHP/serializer.git
@@ -35,7 +42,8 @@ composer security    # validate, audit of both locks, secret scan
 | SBOM | `composer sbom` (`kcode sbom`) | CycloneDX 1.5 written to `sbom.cdx.json` |
 
 A surviving mutant is either killed with a test or documented as equivalent
-in the QD-V433 record.
+in the applicable candidate-bound quality record. Historical quality records
+are preserved under `docs/quality/`.
 
 ## Code Standards
 
@@ -59,7 +67,7 @@ in the QD-V433 record.
 7. Every exception carries a code from block 3500–3599 and implements
    `Exception\SerializerException` (ADR-004); `src` throws no SPL
    exception, and messages never quote values or payload text.
-8. Calls with three or more arguments name them (Spec V4.3.3 §30).
+8. Calls with three or more arguments name them (Spec V4.10.0 §30).
 9. A new built-in format gets an encoder in `Core/Encoder/`, a registration
    in `InMemoryEncoderRegistry::withDefaults()`, a section in SPEC-002
    and a suite with what it writes, reads, refuses and round-trips.
@@ -67,7 +75,7 @@ in the QD-V433 record.
 ### Documentation
 
 - Every type has a docblock with its role, preconditions, thread safety,
-  side effects, an example and references (Spec V4.3.3 §17).
+  side effects, an example and references (Spec V4.10.0 §17).
 - No tautological docs ("Gets the…", "Serializes the…", "Represents a…")
   and no `{@inheritDoc}`.
 

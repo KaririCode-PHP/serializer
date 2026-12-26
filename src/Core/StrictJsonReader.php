@@ -41,6 +41,8 @@ use KaririCode\Serializer\ValueObject\ObservedJson;
  */
 final class StrictJsonReader
 {
+    private const array CONTAINER_CLOSERS = ['{' => '}', '[' => ']'];
+
     private int $position = 0;
 
     private function __construct(
@@ -113,61 +115,102 @@ final class StrictJsonReader
     {
         $this->skipSpace();
 
-        return match ($this->json[$this->position]) {
-            '{' => $this->object(),
-            '[' => $this->items(),
-            '"' => $this->text(),
-            't' => $this->literal(length: 4, value: true),
-            'f' => $this->literal(length: 5, value: false),
-            'n' => $this->literal(length: 4, value: null),
-            default => $this->number(),
-        };
+        return $this->startsContainer() ? $this->container() : $this->scalar();
     }
 
-    private function object(): JsonObject
+    /**
+     * The grammar and depth have already been checked by json_validate().
+     * An explicit frame stack retains unfinished containers instead of
+     * consuming PHP call frames for each nesting level.
+     *
+     * @return JsonObject|list<mixed>
+     */
+    private function container(): JsonObject|array
     {
+        $closing = $this->openContainer();
+        /** @var array<array-key, mixed> $members */
         $members = [];
-        ++$this->position;
+        /** @var list<array{'}'|']', array<array-key, mixed>, ?string}> $parents */
+        $parents = [];
 
-        while (!$this->closes('}')) {
+        while (true) {
+            if ($this->closes($closing)) {
+                $value = '}' === $closing ? new JsonObject($members) : array_values($members);
+                if ([] === $parents) {
+                    return $value;
+                }
+
+                [$closing, $members, $name] = array_pop($parents);
+            } else {
+                $name = $this->beginChild($closing, $members);
+                $opening = $this->json[$this->position];
+                if (isset(self::CONTAINER_CLOSERS[$opening])) {
+                    $parents[] = [$closing, $members, $name];
+                    ++$this->position;
+                    $closing = self::CONTAINER_CLOSERS[$opening];
+                    $members = [];
+                    continue;
+                }
+
+                $value = $this->scalar();
+            }
+
+            if (null === $name) {
+                $members[] = $value;
+            } else {
+                $members[$name] = $value;
+            }
+
+            $this->observations?->leave();
+        }
+    }
+
+    private function startsContainer(): bool
+    {
+        $character = $this->json[$this->position];
+
+        return '{' === $character || '[' === $character;
+    }
+
+    /** @return '}'|']' */
+    private function openContainer(): string
+    {
+        return '{' === $this->json[$this->position++] ? '}' : ']';
+    }
+
+    /**
+     * @param '}'|']' $closing
+     * @param array<array-key, mixed> $members
+     */
+    private function beginChild(string $closing, array $members): ?string
+    {
+        $name = null;
+        if ('}' === $closing) {
             $offset = $this->position;
             $name = $this->text();
-
             if (array_key_exists($name, $members)) {
                 throw MalformedPayloadException::jsonRepeatsAName(format: $this->format, offset: $offset);
             }
 
             $this->skipSpace();
             ++$this->position; // the colon
-            $members[$name] = null === $this->observations ? $this->value() : $this->observedValue($name);
         }
 
-        return new JsonObject($members);
+        $this->observations?->enter($name ?? count($members));
+        $this->skipSpace();
+
+        return $name;
     }
 
-    /**
-     * @return list<mixed>
-     */
-    private function items(): array
+    private function scalar(): string|int|float|bool|null
     {
-        $items = [];
-        ++$this->position;
-
-        while (!$this->closes(']')) {
-            $items[] = null === $this->observations ? $this->value() : $this->observedValue(count($items));
-        }
-
-        return $items;
-    }
-
-    /** @return JsonObject|list<mixed>|string|int|float|bool|null */
-    private function observedValue(string|int $segment): JsonObject|array|string|int|float|bool|null
-    {
-        $this->observations?->enter($segment);
-        $value = $this->value();
-        $this->observations?->leave();
-
-        return $value;
+        return match ($this->json[$this->position]) {
+            '"' => $this->text(),
+            't' => $this->literal(length: 4, value: true),
+            'f' => $this->literal(length: 5, value: false),
+            'n' => $this->literal(length: 4, value: null),
+            default => $this->number(),
+        };
     }
 
     /**

@@ -6,6 +6,22 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+- Traverse strict JSON with explicit container frames instead of recursive PHP
+  calls, preserving the declared depth, decoded values, original number
+  observations and all existing refusals.
+- Traverse query-string bracket paths iteratively, preserving declared depth,
+  named-key replacement, native numeric append order and overflow refusal.
+- Write canonical JSON using explicit container traversal, preserving canonical
+  bytes, depth limits and first-error paths without recursive PHP call frames.
+
+- Confine the existing read-only workflow token to DevKit tag metadata requests;
+  reject denied and redirected responses without relaxing provenance checks.
+
+### Changed
+
+- Adopt the signed and admitted DevKit 1.13.0 and target Specification
+  4.10.0 while retaining the existing manifest declaration and admission gates.
+
 ### Added
 
 - Opt-in `StrictJsonReader::readObserved()` retains exact numeric tokens,
