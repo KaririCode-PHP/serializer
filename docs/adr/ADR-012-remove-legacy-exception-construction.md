@@ -39,6 +39,11 @@ breaking public API changes to use a major release.
    new types at the registry/engine boundary and test code, message,
    family, structured fields, previous causes and escaped control
    characters.
+5. Make each diagnostic property native readonly per §8.4, initialized
+   inside the private constructor. Private constructor argument budgets
+   are maintained using internal typed, final readonly parameter objects
+   (§13.1); none is exposed in a public signature. Each factory preserves
+   the public fields and the prior null/empty defaults.
 
 ## Consequences
 

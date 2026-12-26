@@ -12,7 +12,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   constructors and removal of three deprecated free-text factories. Split
   registry failures into three final exception types, retaining their numeric
   codes and configuration family. Callers should migrate registry catches;
-  parameter failures retain `InvalidFormatException`.
+  parameter failures retain `InvalidFormatException`. Diagnostic fields are
+  native readonly, with their existing public types and values preserved.
 
 - Traverse strict JSON with explicit container frames instead of recursive PHP
   calls, preserving the declared depth, decoded values, original number

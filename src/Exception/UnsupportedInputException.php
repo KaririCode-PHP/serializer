@@ -37,26 +37,21 @@ use KaririCode\Exception\ValidationException as ValidationBase;
 final class UnsupportedInputException extends ValidationBase implements SerializerException
 {
     /** The debug type of the input the processor cannot take. */
-    public private(set) string $givenType = '';
+    public readonly string $givenType;
 
-    private function __construct(string $message)
+    private function __construct(string $message, string $givenType)
     {
         parent::__construct(errorCode: SerializerCode::UnsupportedInput, message: $message);
+        $this->givenType = $givenType;
     }
 
     public static function notAnArray(string $type): self
     {
-        $unsupported = new self("The serialization processor expects an array, {$type} given.");
-        $unsupported->givenType = $type;
-
-        return $unsupported;
+        return new self(message: "The serialization processor expects an array, {$type} given.", givenType: $type);
     }
 
     public static function notAString(string $type): self
     {
-        $unsupported = new self("The deserialization processor expects a string payload, {$type} given.");
-        $unsupported->givenType = $type;
-
-        return $unsupported;
+        return new self(message: "The deserialization processor expects a string payload, {$type} given.", givenType: $type);
     }
 }

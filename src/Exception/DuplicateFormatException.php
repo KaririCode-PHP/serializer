@@ -29,18 +29,16 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
 final class DuplicateFormatException extends ConfigurationBase implements SerializerException
 {
     /** The format name. */
-    public private(set) ?string $format = null;
+    public readonly ?string $format;
 
-    private function __construct(string $message)
+    private function __construct(string $message, ?string $format)
     {
         parent::__construct(errorCode: SerializerCode::DuplicateFormat, message: $message);
+        $this->format = $format;
     }
 
     public static function duplicateFormat(string $format): self
     {
-        $failure = new self('An encoder is already registered for the format ' . self::quote($format) . '.');
-        $failure->format = $format;
-
-        return $failure;
+        return new self(message: 'An encoder is already registered for the format ' . self::quote($format) . '.', format: $format);
     }
 }

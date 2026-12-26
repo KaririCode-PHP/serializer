@@ -103,6 +103,27 @@ final class ExceptionShapeTest extends TestCase
     }
 
     #[Test]
+    public function eachFactoryInitializesImmutableDiagnosticProperties(): void
+    {
+        foreach (self::exceptions() as $type) {
+            foreach ($type->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+                if ($property->getDeclaringClass()->getName() !== $type->getName()) {
+                    continue;
+                }
+
+                self::assertTrue($property->isReadOnly(), $type->getName() . '::$' . $property->getName());
+
+                foreach (self::namedConstructors($type) as $method) {
+                    $exception = self::build($method);
+
+                    self::assertNotNull($exception, $method->getName());
+                    self::assertTrue($property->isInitialized($exception), $method->getName() . '::$' . $property->getName());
+                }
+            }
+        }
+    }
+
+    #[Test]
     public function noNamedConstructorTakesItsText(): void
     {
         $found = [];

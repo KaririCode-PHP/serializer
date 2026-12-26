@@ -37,22 +37,20 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
 final class ConfigurationException extends ConfigurationBase implements SerializerException
 {
     /** The container entry that resolved to the wrong type. */
-    public private(set) string $serviceId = '';
+    public readonly string $serviceId;
 
     /** The debug type the container returned for it. */
-    public private(set) string $resolvedType = '';
+    public readonly string $resolvedType;
 
-    private function __construct(string $message)
+    private function __construct(string $message, string $serviceId, string $resolvedType)
     {
         parent::__construct(errorCode: SerializerCode::InvalidBinding, message: $message);
+        $this->serviceId = $serviceId;
+        $this->resolvedType = $resolvedType;
     }
 
     public static function invalidBinding(string $id, string $type): self
     {
-        $invalid = new self('The container resolves ' . self::quote($id) . " to {$type}, which is not an instance of it.");
-        $invalid->serviceId = $id;
-        $invalid->resolvedType = $type;
-
-        return $invalid;
+        return new self(message: 'The container resolves ' . self::quote($id) . " to {$type}, which is not an instance of it.", serviceId: $id, resolvedType: $type);
     }
 }

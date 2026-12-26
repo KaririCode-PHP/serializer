@@ -181,10 +181,18 @@ final class ExceptionsTest extends TestCase
         $carried = [];
 
         foreach (new \ReflectionObject($failure)->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
-            $value = $property->getValue($failure);
+            if ($property->getDeclaringClass()->getName() !== $failure::class) {
+                continue;
+            }
 
-            if ($property->getDeclaringClass()->getName() === $failure::class && null !== $value && '' !== $value && [] !== $value) {
-                $carried[$property->getName()] = $value;
+            $type = $property->getType();
+            self::assertNotNull($type);
+            $name = $property->getName();
+            $value = $property->getValue($failure);
+            self::assertSame($data[$name] ?? ($type->allowsNull() ? null : ''), $value, $name);
+
+            if (null !== $value && '' !== $value && [] !== $value) {
+                $carried[$name] = $value;
             }
         }
 

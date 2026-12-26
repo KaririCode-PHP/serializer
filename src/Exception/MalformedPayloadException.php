@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Exception;
 
+use KaririCode\Serializer\ValueObject\MalformedPayloadDetails;
 use KaririCode\Exception\ProtocolException as ProtocolBase;
 use Throwable;
 
@@ -43,159 +44,156 @@ use Throwable;
 final class MalformedPayloadException extends ProtocolBase implements SerializerException
 {
     /** The format of the payload. */
-    public private(set) string $format = '';
+    public readonly string $format;
 
     /** The CSV record (counting from 1, the header included where there is one) where the payload breaks. */
-    public private(set) ?int $record = null;
+    public readonly ?int $record;
 
     /** The number of fields of that record. */
-    public private(set) ?int $fields = null;
+    public readonly ?int $fields;
 
     /** The number of fields of the header. */
-    public private(set) ?int $headerFields = null;
+    public readonly ?int $headerFields;
 
     /** The XML line where the payload breaks. */
-    public private(set) ?int $payloadLine = null;
+    public readonly ?int $payloadLine;
 
     /** The nesting limit a query-string name goes past. */
-    public private(set) ?int $depth = null;
+    public readonly ?int $depth;
 
     /** The byte of the JSON text, counting from 0, where the name or the number starts. */
-    public private(set) ?int $offset = null;
+    public readonly ?int $offset;
 
-    private function __construct(string $message, ?Throwable $previous = null)
+    private function __construct(string $message, MalformedPayloadDetails $details, ?Throwable $previous = null)
     {
         parent::__construct(errorCode: SerializerCode::MalformedPayload, message: $message, previous: $previous);
+        $this->format = $details->format;
+        $this->record = $details->record;
+        $this->fields = $details->fields;
+        $this->headerFields = $details->headerFields;
+        $this->payloadLine = $details->payloadLine;
+        $this->depth = $details->depth;
+        $this->offset = $details->offset;
     }
-
 
     public static function queryNestsTooDeep(string $format, int $depth): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: a name nests deeper than the depth limit ({$depth}).");
-        $malformed->format = $format;
-        $malformed->depth = $depth;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . " payload is malformed: a name nests deeper than the depth limit ({$depth}).",
+            details: new MalformedPayloadDetails(format: $format, depth: $depth),
+        );
     }
 
     public static function queryAppendsPastTheLastKey(string $format): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: a name appends past the largest integer key.');
-        $malformed->format = $format;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . ' payload is malformed: a name appends past the largest integer key.',
+            details: new MalformedPayloadDetails(format: $format),
+        );
     }
 
     public static function csvEnclosureNeverClosed(string $format, int $record): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: in record {$record}, an enclosure is never closed.");
-        $malformed->format = $format;
-        $malformed->record = $record;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . " payload is malformed: in record {$record}, an enclosure is never closed.",
+            details: new MalformedPayloadDetails(format: $format, record: $record),
+        );
     }
 
     public static function csvEnclosureFollowedByText(string $format, int $record): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: in record {$record}, a closing enclosure is followed by a character other than a separator or a line break.");
-        $malformed->format = $format;
-        $malformed->record = $record;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . " payload is malformed: in record {$record}, a closing enclosure is followed by a character other than a separator or a line break.",
+            details: new MalformedPayloadDetails(format: $format, record: $record),
+        );
     }
 
     public static function csvHeaderRepeatsAName(string $format): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: the header repeats a name.');
-        $malformed->format = $format;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . ' payload is malformed: the header repeats a name.',
+            details: new MalformedPayloadDetails(format: $format),
+        );
     }
 
     public static function csvRecordWidthDiffers(string $format, int $record, int $fields, int $headerFields): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: record {$record} has {$fields} fields, the header {$headerFields}.");
-        $malformed->format = $format;
-        $malformed->record = $record;
-        $malformed->fields = $fields;
-        $malformed->headerFields = $headerFields;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . " payload is malformed: record {$record} has {$fields} fields, the header {$headerFields}.",
+            details: new MalformedPayloadDetails(format: $format, record: $record, fields: $fields, headerFields: $headerFields),
+        );
     }
 
     public static function xmlDeclaresADocumentType(string $format): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: it declares a document type, which is refused.');
-        $malformed->format = $format;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . ' payload is malformed: it declares a document type, which is refused.',
+            details: new MalformedPayloadDetails(format: $format),
+        );
     }
 
     public static function payloadEmpty(string $format): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: it is empty.');
-        $malformed->format = $format;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . ' payload is malformed: it is empty.',
+            details: new MalformedPayloadDetails(format: $format),
+        );
     }
 
     public static function xmlNotWellFormed(string $format, int $line): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: it is not well-formed (line {$line}).");
-        $malformed->format = $format;
-        $malformed->payloadLine = $line;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . " payload is malformed: it is not well-formed (line {$line}).",
+            details: new MalformedPayloadDetails(format: $format, payloadLine: $line),
+        );
     }
 
     public static function jsonNotParsable(string $format, ?Throwable $previous = null): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: it is not valid JSON (the previous exception says why).', previous: $previous);
-        $malformed->format = $format;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . ' payload is malformed: it is not valid JSON (the previous exception says why).',
+            details: new MalformedPayloadDetails(format: $format),
+            previous: $previous,
+        );
     }
 
     public static function jsonRepeatsAName(string $format, int $offset): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: an object repeats a name (at byte {$offset}).");
-        $malformed->format = $format;
-        $malformed->offset = $offset;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . " payload is malformed: an object repeats a name (at byte {$offset}).",
+            details: new MalformedPayloadDetails(format: $format, offset: $offset),
+        );
     }
 
     public static function jsonInputLimitExceeded(string $format): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . ' payload exceeds the input byte limit.');
-        $malformed->format = $format;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . ' payload exceeds the input byte limit.',
+            details: new MalformedPayloadDetails(format: $format),
+        );
     }
 
     public static function jsonObservationBudgetExceeded(string $format): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . ' payload exceeds the numerical observation work limit.');
-        $malformed->format = $format;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . ' payload exceeds the numerical observation work limit.',
+            details: new MalformedPayloadDetails(format: $format),
+        );
     }
 
     public static function jsonNumberWouldChange(string $format, int $offset): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: a number would change when PHP reads it (at byte {$offset}).");
-        $malformed->format = $format;
-        $malformed->offset = $offset;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . " payload is malformed: a number would change when PHP reads it (at byte {$offset}).",
+            details: new MalformedPayloadDetails(format: $format, offset: $offset),
+        );
     }
 
     public static function jsonRootNotAContainer(string $format): self
     {
-        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: the root is not an object or an array.');
-        $malformed->format = $format;
-
-        return $malformed;
+        return new self(
+            message: 'The ' . self::quote($format) . ' payload is malformed: the root is not an object or an array.',
+            details: new MalformedPayloadDetails(format: $format),
+        );
     }
-
 }

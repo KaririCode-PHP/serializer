@@ -39,40 +39,35 @@ use KaririCode\Exception\ConfigurationException as ConfigurationBase;
 final class InvalidAttributeException extends ConfigurationBase implements SerializerException
 {
     /** The class whose #[Serialize] properties are wrong. */
-    public private(set) ?string $class = null;
+    public readonly ?string $class;
 
     /** The serialized name two properties share. */
-    public private(set) ?string $name = null;
+    public readonly ?string $name;
 
-    private function __construct(string $message)
+    private function __construct(string $message, ?string $class = null, ?string $name = null)
     {
         parent::__construct(errorCode: SerializerCode::InvalidAttribute, message: $message);
+        $this->class = $class;
+        $this->name = $name;
     }
 
     public static function emptyName(): self
     {
-        return new self('#[Serialize] names a property with an empty string; leave name out to use the property name.');
+        return new self(message: '#[Serialize] names a property with an empty string; leave name out to use the property name.');
     }
 
     public static function invalidGroups(): self
     {
-        return new self('The groups of #[Serialize] are a list of non-empty strings.');
+        return new self(message: 'The groups of #[Serialize] are a list of non-empty strings.');
     }
 
     public static function undeclared(string $class): self
     {
-        $undeclared = new self(self::quote($class) . ' declares no #[Serialize] property, so there is nothing to serialize or set.');
-        $undeclared->class = $class;
-
-        return $undeclared;
+        return new self(message: self::quote($class) . ' declares no #[Serialize] property, so there is nothing to serialize or set.', class: $class);
     }
 
     public static function duplicateName(string $class, string $name): self
     {
-        $duplicate = new self('Two properties of ' . self::quote($class) . ' are serialized as ' . self::quote($name) . '.');
-        $duplicate->class = $class;
-        $duplicate->name = $name;
-
-        return $duplicate;
+        return new self(message: 'Two properties of ' . self::quote($class) . ' are serialized as ' . self::quote($name) . '.', class: $class, name: $name);
     }
 }
