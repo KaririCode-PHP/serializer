@@ -51,8 +51,10 @@ A 3.x caller catching `InvalidFormatException` for a registry failure
 must catch one of the three new types, or deliberately catch the common
 `SerializerException` and inspect the code. A caller catching invalid
 parameters is unchanged. Direct construction no longer works. A caller
-of a removed factory chooses the applicable rule-specific factory. No
-new numeric error code is allocated.
+of a removed factory chooses the applicable rule-specific factory. This
+migration does not allocate a new numeric code. The subsequent refinement
+of property-application failures is separately specified by ADR-003 and
+ADR-004 (SER_3524).
 
 This architectural change supersedes the transitional portions of ADR-009
 and the shared concrete type in ADR-001 and ADR-004. It does not change

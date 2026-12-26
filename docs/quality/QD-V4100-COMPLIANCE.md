@@ -2,11 +2,16 @@
 
 ## Measured 4.0.0 candidate (unreleased, 2026-12-26)
 
-**Status: FAIL (admission incomplete).** The major version and removal of the
-exception migration allowances were approved by the maintainer. ADR-012
-assigns ten codes to ten final exception classes, removes the seven deprecated
-public constructors and three legacy factory methods, and makes all diagnostic
-fields natively readonly. The candidate is not yet a released artifact.
+**Status: FAIL (admission incomplete).** The current measured runtime is
+`cc92f09` (see the exact candidate section below). The major version and
+removal of the exception migration allowances were approved by the maintainer.
+ADR-012 assigns ten existing codes to ten final exception classes; the
+subsequent ADR-003/004 refinement adds the distinct Runtime failure
+SER_3524. The candidate is not yet a released artifact. The six-provider
+scan is passing, but the [ASVS level 2 disposition](ASVS-V5-L2-DISPOSITION.md)
+contains two unresolved controls and the independent reviews remain open.
+
+## Earlier 4.0.0 candidate evidence
 
 Measured local runtime revision:
 `8049807e96ed79b28f8b3ded00442c6b71574979`, complete tree
@@ -34,7 +39,7 @@ PHP 8.4.29. Lock digests are unchanged from the historical record below.
 | Mutation | `kcode run infection`, MSI and covered MSI ≥80% | PASS; 1,724 generated, 1,667 direct kills, 36 escaped, 16 errors, 5 timeouts, 0 uncovered/skipped/ignored; MSI 97.91%, MCC 100%. Errors and timeouts remain distinct, not direct kills. |
 | Conformance | `kcode quality`, §29.2 suite | PASS (executed suite); complete current-rule disposition pending |
 | Type coverage | `kcode quality`, Psalm level 1 | PASS |
-| Security | §24, all six applicable providers and evidence integrity | BLOCKED for current revision pending exact G6; predecessor independently verified, as below |
+| Security | §24, all six applicable providers and evidence integrity | BLOCKED for this earlier revision pending exact G6; later candidates independently verified below |
 
 The independent G6 pilot's [run 52002156136](https://github.com/KaririCode-PHP/serializer/actions/runs/52002156136)
 verified the predecessor `37851188` and its archive SHA-256
@@ -96,6 +101,66 @@ configured performance lanes (−1.37% OPcache, −5.17% JIT). A subsequent
 native JSON error-code correction is under validation and must have its
 own complete candidate evidence. Neither predecessor's results
 establish that final revision's admission.
+
+### Exact 4.0.0 runtime candidate after exception classification
+
+The independently fetched runtime candidate
+`cc92f092c1d98a7cddea5fae158710377ce4813c`, tree
+`46ffda4ca5336b561a59d3aa6959f4742d38dafd`, adds the native JSON
+error classification and the distinct Runtime failure SER_3524,
+and corrects the compatible dependency minima. Source archive SHA-256:
+`0a1e5532061d3ee8ba9a52f4d3011861f79db302fe2afa3a37c0d916f17cab4f`.
+[CI 52008051754](https://github.com/KaririCode-PHP/serializer/actions/runs/52008051754)
+passed all three jobs, including PHP 8.5 with lowest dependencies.
+The exact lock SHA-256 values are:
+runtime `7b154f96a1f8493e7f7634d52752fc914dff46d03f4752385a77c7b99c9f8e1c`,
+DevKit `6864839e58dc4100bc8e7e9364cc06bbc9ec8084cb4f122c29950b420352fb0e`.
+
+| Check | Command | Exact runtime result |
+|---|---|---|
+| Quality | `kcode quality` | PASS: all four tools, including conformance, static analysis and coding style |
+| Complexity | `kcode complexity src tools/complexity-baseline.json` | PASS: 240 methods, zero accepted breaches |
+| Algorithmic cost | `kcode perf:audit` | PASS: 53 files, zero findings |
+| Instruction counts | `kcode perf:cachegrind` | PASS, unchanged 1% tolerance: OPcache 157,411,751 (−1.37%), JIT 121,337,431 (−5.17%) |
+| Unit/integration/conformance | `kcode test --path-coverage` | PASS: 777 tests, 32,158 assertions |
+| Xdebug coverage | PHP 8.4.29, Xdebug 3.4.5 | 1,077/1,079 lines (99.81%); 959/993 branches (96.58%); 457/1,191 paths (optional metric) |
+| Mutation | `kcode run infection` | PASS: 1,759 generated, 1,700 direct kills, 37 escaped, 17 errors, 5 timeouts, MCC 100%, MSI and covered MSI 97.90% |
+| Source documentation | `kcode docs:verify`, `docs:lint`, `docs:references`, `docs:examples:run` | PASS: 50 runnable examples passed, 2 illustrative not executed |
+| Manifest | `kcode spec:check` | PASS: 7 passed, 1 existing declaration-version warning, 0 failed/incomplete |
+| Security scanner | `kcode security:scan` under independently pinned owner policy | PASS: six complete reports, zero findings; independent verifier valid and passing |
+
+The Xdebug instrumentation initially exhausted its default 128 MiB memory
+budget. A scoped 2 GiB instrumentation-only limit allowed the unchanged
+suite to complete; no production limits or gates changed. The mutation
+report retained 16 mutant-induced memory exhaustion errors, one mutant
+compile error, and five traversal-progress timeouts. These are not direct
+kills; the conservative direct-kill ratio is 96.65%. The 37 surviving
+mutants are not represented as eliminated.
+
+The independently pinned [G6 run 52008198771](https://github.com/KaririCode-PHP/serializer/actions/runs/52008198771)
+produced artifact 17935251722, ZIP SHA-256
+`600702f3d3bbb464f1c8cc337faf9532fe6226088c36a0ebfa06fa460fc90cda`.
+The ZIP digest, every entry listed in SHA256SUMS, the candidate archive
+digest and the separately pinned owner configuration and policy were
+verified locally, and the DevKit evidence decision was independently
+recomputed with no reasons for rejection. The fail-closed suite passed
+185 tests and 481 assertions. This establishes the automated scanner
+decision for the exact runtime, not the complete ASVS level or the release
+signature. Under §24.5 the current ASVS applicability and evidence review
+must still be completed, including dependency-remediation timing and
+availability boundaries. The maintainer independently reviewed the
+incremental diff from `c989426` to `cc92f09` and verified syntax on
+PHP 8.4.23 without finding a defect; this is not a replacement for
+the full G2/G3 review.
+
+Exact SBOM: 116 components (2 runtime, 114 toolchain), 217 dependency edges,
+no unresolved requirements. The [ASVS level 2 disposition](ASVS-V5-L2-DISPOSITION.md)
+records the component scope against all 253 level 1/2 requirements.
+
+The above is evidence for the exact runtime tree; any subsequent
+documentation or source candidate requires verification of its own
+identity and applicable controls. The overall admission verdict remains
+incomplete until G1–G6 and signed-release requirements are established.
 
 The following sections are **historical evidence for the earlier 3.4.0
 candidate**, not the current 4.0.0 verdict. In particular, the former
