@@ -6,6 +6,14 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Breaking changes (4.0.0 candidate)
+
+- Complete the ADR-009 migration (ADR-012): private fixed-code exception
+  constructors and removal of three deprecated free-text factories. Split
+  registry failures into three final exception types, retaining their numeric
+  codes and configuration family. Callers should migrate registry catches;
+  parameter failures retain `InvalidFormatException`.
+
 - Traverse strict JSON with explicit container frames instead of recursive PHP
   calls, preserving the declared depth, decoded values, original number
   observations and all existing refusals.
@@ -15,6 +23,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   bytes, depth limits and first-error paths without recursive PHP call frames.
 - Normalize plain data and locate invalid UTF-8 iteratively, retaining depth
   and object-cycle refusals, insertion order and first invalid paths.
+- Traverse attributed serialization and hydration without native recursion,
+  preserving depth and cycle checks, property application order and copies.
 
 - Confine the existing read-only workflow token to DevKit tag metadata requests;
   reject denied and redirected responses without relaxing provenance checks.

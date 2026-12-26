@@ -40,7 +40,7 @@ final class ArfaConformanceTest extends TestCase
     private const array FAMILIES = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Runtime::class];
 
     /** The concrete exceptions of the package, each built by named constructors only. */
-    private const array EXCEPTIONS = ['ConfigurationException', 'InvalidAttributeException', 'InvalidFormatException', 'MalformedPayloadException', 'PayloadMismatchException', 'UnencodableDataException', 'UnsupportedInputException'];
+    private const array EXCEPTIONS = ['ConfigurationException', 'DuplicateFormatException', 'InvalidAttributeException', 'InvalidFormatException', 'InvalidFormatNameException', 'MalformedPayloadException', 'PayloadMismatchException', 'UnencodableDataException', 'UnknownFormatException', 'UnsupportedInputException'];
 
     /**
      * Accepted deviation: the objects kariricode/contract's Inspection
@@ -569,7 +569,8 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(11, $adrs);
+        self::assertCount(12, $adrs);
+        self::assertFileExists(dirname(__DIR__, 2) . '/docs/adr/ADR-012-remove-legacy-exception-construction.md');
         self::assertFileExists(dirname(__DIR__, 2) . '/docs/adr/ADR-011-opt-in-exact-json-number-observation.md');
 
         foreach ($adrs as $path) {

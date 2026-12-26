@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Serializer\Exception;
 
 use KaririCode\Exception\ConfigurationException as ConfigurationBase;
-use KaririCode\Exception\ErrorCode;
 
 // ── Exception: InvalidAttributeException ─────────────────────────────
 // #[Serialize] is written down wrongly (code 3505).
@@ -45,27 +44,24 @@ final class InvalidAttributeException extends ConfigurationBase implements Seria
     /** The serialized name two properties share. */
     public private(set) ?string $name = null;
 
-    /**
-     * @deprecated 3.1.0 Private in 4.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-009).
-     */
-    public function __construct(ErrorCode $errorCode, string $message, ?\Throwable $previous = null)
+    private function __construct(string $message)
     {
-        parent::__construct(errorCode: $errorCode, message: $message, previous: $previous);
+        parent::__construct(errorCode: SerializerCode::InvalidAttribute, message: $message);
     }
 
     public static function emptyName(): self
     {
-        return new self(SerializerCode::InvalidAttribute, '#[Serialize] names a property with an empty string; leave name out to use the property name.');
+        return new self('#[Serialize] names a property with an empty string; leave name out to use the property name.');
     }
 
     public static function invalidGroups(): self
     {
-        return new self(SerializerCode::InvalidAttribute, 'The groups of #[Serialize] are a list of non-empty strings.');
+        return new self('The groups of #[Serialize] are a list of non-empty strings.');
     }
 
     public static function undeclared(string $class): self
     {
-        $undeclared = new self(SerializerCode::InvalidAttribute, self::quote($class) . ' declares no #[Serialize] property, so there is nothing to serialize or set.');
+        $undeclared = new self(self::quote($class) . ' declares no #[Serialize] property, so there is nothing to serialize or set.');
         $undeclared->class = $class;
 
         return $undeclared;
@@ -73,7 +69,7 @@ final class InvalidAttributeException extends ConfigurationBase implements Seria
 
     public static function duplicateName(string $class, string $name): self
     {
-        $duplicate = new self(SerializerCode::InvalidAttribute, 'Two properties of ' . self::quote($class) . ' are serialized as ' . self::quote($name) . '.');
+        $duplicate = new self('Two properties of ' . self::quote($class) . ' are serialized as ' . self::quote($name) . '.');
         $duplicate->class = $class;
         $duplicate->name = $name;
 

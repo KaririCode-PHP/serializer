@@ -1,7 +1,7 @@
-# SPEC-001: KaririCode\Serializer 2.0 — The Engine
+# SPEC-001: KaririCode\Serializer 4.0 — The Engine
 
-- **Version:** 2.0.0
-- **Standards:** KaririCode Specification V4.3.3; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
+- **Version:** 4.0.0 candidate
+- **Standards:** KaririCode Specification 4.10.0 target; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2 target; admission pending
 - **Error code block:** SER 3500–3599 (ADR-004)
 
 ## 1. Purpose
@@ -27,7 +27,7 @@ src/
 │   ├── Encoder/    JsonEncoder, XmlEncoder, CsvEncoder, QueryStringEncoder
 │   └── Result/     SerializationResult
 ├── Event/          SerializationStartedEvent, SerializationCompletedEvent, Operation
-├── Exception/      SerializerCode, the marker SerializerException and seven final exceptions
+├── Exception/      SerializerCode, the marker SerializerException and ten final exceptions
 ├── Integration/    SerializationProcessor (Processor and Serializer), DeserializationProcessor (Processor)
 ├── Provider/       SerializerServiceProvider (kariricode/contract ServiceProvider)
 └── ValueObject/    JsonObject
@@ -35,7 +35,7 @@ src/
 
 ```
 serialize(data, format, parameters)
-  ├── format ??= configuration->defaultFormat; encoder = registry->resolve(format)   (InvalidFormatException)
+  ├── format ??= configuration->defaultFormat; encoder = registry->resolve(format)   (UnknownFormatException)
   ├── context = FormatContext(format, [pretty from configuration] + parameters)
   ├── plain = PlainData::of(data, format, depth)                                    (UnencodableDataException)
   ├── SerializationStartedEvent(format, Operation::Serialize) ─► observer
@@ -110,9 +110,9 @@ call's parameters over it.
 
 | Mistake | Exception |
 |---|---|
-| a format registered twice | `InvalidFormatException` SER_3501 |
-| resolving a format nobody registered | `InvalidFormatException` SER_3502 |
-| an encoder whose `format()` is empty | `InvalidFormatException` SER_3503 |
+| a format registered twice | `DuplicateFormatException` SER_3501 |
+| resolving a format nobody registered | `UnknownFormatException` SER_3502 |
+| an encoder whose `format()` is empty | `InvalidFormatNameException` SER_3503 |
 
 ## 6. Results, Configuration and Events
 
@@ -182,7 +182,10 @@ singletons: `EncoderRegistry` (the four formats), `SerializerEngine`
 
 | Code | Exception | Family |
 |---|---|---|
-| 3501 duplicate format, 3502 unknown format, 3503 unnamed format, 3504 invalid parameter | `InvalidFormatException` | Configuration |
+| 3501 duplicate format | `DuplicateFormatException` | Configuration |
+| 3502 unknown format | `UnknownFormatException` | Configuration |
+| 3503 unnamed format | `InvalidFormatNameException` | Configuration |
+| 3504 invalid parameter | `InvalidFormatException` | Configuration |
 | 3505 | `InvalidAttributeException` | Configuration |
 | 3521 | `UnencodableDataException` | Validation |
 | 3522 | `MalformedPayloadException` | Protocol |
@@ -190,8 +193,11 @@ singletons: `EncoderRegistry` (the four formats), `SerializerEngine`
 | 3540 | `ConfigurationException` | Configuration |
 | 3560 | `UnsupportedInputException` | Validation |
 
-Each named constructor states one rule (ADR-009). `InvalidFormatException`:
-`duplicateFormat`, `unknownFormat`, `emptyFormat`, `parameterNotAString`,
+Each named constructor states one rule (ADR-009, ADR-012). Registry failures
+use `DuplicateFormatException::duplicateFormat()`,
+`UnknownFormatException::unknownFormat()` and
+`InvalidFormatNameException::emptyFormat()`. `InvalidFormatException`:
+`parameterNotAString`,
 `parameterNotABoolean`, `parameterNotAnInteger`, `parameterOutOfRange`,
 `csvCharacterInvalid`, `enclosureSameAsSeparator`, `lineBreakInvalid`,
 `xmlRootNotAName`, `jsonFlagsPartialOutput`. `MalformedPayloadException`:
@@ -201,8 +207,9 @@ Each named constructor states one rule (ADR-009). `InvalidFormatException`:
 `jsonNotParsable`, `jsonRootNotAContainer`, `jsonRepeatsAName`,
 `jsonNumberWouldChange`. `UnencodableDataException`: one per shape a format
 cannot hold, from `queryKeyAmbiguous` to `canonicalIntegerInexact`.
-`invalidParameter()`, `because()` and `cannotHold()`, which take a text, are
-deprecated until 4.0.0. Messages name formats, parameters, paths, positions
+The transitional `invalidParameter()`, `because()` and `cannotHold()`
+are removed in 4.0.0. Each concrete constructor is private and fixes its
+unique code. Messages name formats, parameters, paths, positions
 and types, never values or a parser's own words; a handler reads the typed
 properties (`$format`, `$parameter`, `$path`, `$record`, `$payloadLine`,
 `$offset`, `$givenType`…).

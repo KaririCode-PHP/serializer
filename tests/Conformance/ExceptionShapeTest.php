@@ -18,38 +18,17 @@ use SplFileInfo;
 use Throwable;
 
 /**
- * The shape of a failure class and the names of Specification 4.8.1 (§8.4,
+ * The shape of a failure class and the names of Specification 4.10.0 (§8.4,
  * §18, §29.2), over every type of src/: an exception is a final class built
  * only by its named constructors, with a private constructor and one code;
  * no named constructor takes its text, and each one reports the line that
  * called it; no method outside an exception returns one; no name
- * contradicts its declaration. What the package cannot
- * change before its next major release is listed in the constants below,
- * with the decision record that schedules it. The lists are exact: a new
- * deviation fails, and so does a listed one that no longer exists.
+ * contradicts its declaration. All exception-specific migration allowances are removed in 4.0.0 (ADR-012).
  */
 #[CoversNothing]
 final class ExceptionShapeTest extends TestCase
 {
     private const string SOURCE = __DIR__ . '/../../src';
-
-    /** Exceptions whose public constructor stays, deprecated, until the next major release. */
-    private const array PUBLIC_CONSTRUCTORS = [
-        // ADR-009: inherited from their kariricode/exception base in 3.0; private in 4.0.0.
-        \KaririCode\Serializer\Exception\ConfigurationException::class,
-        \KaririCode\Serializer\Exception\InvalidAttributeException::class,
-        \KaririCode\Serializer\Exception\InvalidFormatException::class,
-        \KaririCode\Serializer\Exception\MalformedPayloadException::class,
-        \KaririCode\Serializer\Exception\PayloadMismatchException::class,
-        \KaririCode\Serializer\Exception\UnencodableDataException::class,
-        \KaririCode\Serializer\Exception\UnsupportedInputException::class,
-    ];
-
-    /** Exceptions that carry several codes until the next major release gives each its own class: class => codes. */
-    private const array SEVERAL_CODES = [
-        // ADR-009: 4.0.0 gives each failure its own class.
-        \KaririCode\Serializer\Exception\InvalidFormatException::class => [3501, 3502, 3503, 3504],
-    ];
 
     /** Methods outside an exception that return one: adapters that map a caught failure at a boundary (§8.4). */
     private const array ADAPTERS = [];
@@ -84,30 +63,20 @@ final class ExceptionShapeTest extends TestCase
     }
 
     #[Test]
-    public function aConstructorIsPrivateUnlessItIsDeprecatedUntilTheNextMajor(): void
+    public function everyExceptionDeclaresAPrivateConstructor(): void
     {
-        $public = [];
-
         foreach (self::exceptions() as $type) {
             $constructor = $type->getConstructor();
-            $own = $constructor !== null && $constructor->getDeclaringClass()->getName() === $type->getName();
-
-            if ($own && $constructor->isPrivate()) {
-                continue;
-            }
-
-            // A constructor inherited from the package's own base is deprecated there until the next major release.
-            $public[] = $type->getName();
-            self::assertTrue(str_contains((string) $constructor?->getDocComment(), '@deprecated'), $type->getName() . ': a private constructor, or one deprecated until the next major release');
+            self::assertNotNull($constructor, $type->getName());
+            self::assertSame($type->getName(), $constructor->getDeclaringClass()->getName());
+            self::assertTrue($constructor->isPrivate(), $type->getName());
         }
-
-        self::assertSame(self::sorted(self::PUBLIC_CONSTRUCTORS), self::sorted($public));
     }
 
     #[Test]
-    public function eachExceptionCarriesOneCode(): void
+    public function eachExceptionCarriesOneUniqueCode(): void
     {
-        $several = [];
+        $owners = [];
 
         foreach (self::exceptions() as $type) {
             $codes = [];
@@ -120,19 +89,17 @@ final class ExceptionShapeTest extends TestCase
                 }
             }
 
-            self::assertNotSame([], $codes, $type->getName() . ': no named constructor could be built with sample arguments');
-            $codes = array_values(array_unique($codes));
-            sort($codes);
-
-            if (count($codes) > 1) {
-                $several[$type->getName()] = $codes;
-            }
+            $unique = array_values(array_unique($codes));
+            self::assertCount(1, $unique, $type->getName());
+            self::assertArrayNotHasKey($unique[0], $owners, $type->getName());
+            $owners[$unique[0]] = $type->getName();
         }
 
-        ksort($several);
-        $expected = self::SEVERAL_CODES;
-        ksort($expected);
-        self::assertSame($expected, $several);
+        $expected = array_map(static fn(\KaririCode\Serializer\Exception\SerializerCode $code): int => $code->value, \KaririCode\Serializer\Exception\SerializerCode::cases());
+        $actual = array_keys($owners);
+        sort($expected);
+        sort($actual);
+        self::assertSame($expected, $actual);
     }
 
     #[Test]
@@ -142,10 +109,6 @@ final class ExceptionShapeTest extends TestCase
 
         foreach (self::exceptions() as $type) {
             foreach (self::namedConstructors($type) as $method) {
-                if (str_contains((string) $method->getDocComment(), '@deprecated')) {
-                    continue; // removed in the next major release, with the text it takes
-                }
-
                 foreach ($method->getParameters() as $parameter) {
                     if (preg_match(self::TEXT, $parameter->getName()) === 1) {
                         $found[] = $type->getName() . '::' . $method->getName() . '($' . $parameter->getName() . ')';

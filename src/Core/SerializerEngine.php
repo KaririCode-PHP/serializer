@@ -24,7 +24,7 @@ use KaririCode\Serializer\Core\Result\SerializationResult;
  * configured defaults. The observer receives a SerializationStartedEvent
  * and a SerializationCompletedEvent per call that reaches its encoder.
  *
- * Preconditions: the format is registered, or InvalidFormatException is
+ * Preconditions: the format is registered, or UnknownFormatException is
  * thrown before any event; 'depth' (512 unless set, 1 to 2147483647)
  * bounds the nesting of the data serialize() accepts.
  *

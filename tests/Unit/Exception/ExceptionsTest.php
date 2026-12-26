@@ -11,6 +11,9 @@ use KaririCode\Contract\Exception\Validation;
 use KaririCode\Serializer\Exception\ConfigurationException;
 use KaririCode\Serializer\Exception\InvalidAttributeException;
 use KaririCode\Serializer\Exception\InvalidFormatException;
+use KaririCode\Serializer\Exception\DuplicateFormatException;
+use KaririCode\Serializer\Exception\InvalidFormatNameException;
+use KaririCode\Serializer\Exception\UnknownFormatException;
 use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\PayloadMismatchException;
 use KaririCode\Serializer\Exception\SerializerCode;
@@ -30,6 +33,9 @@ use Throwable;
 
 #[CoversClass(SerializerCode::class)]
 #[CoversClass(InvalidFormatException::class)]
+#[CoversClass(DuplicateFormatException::class)]
+#[CoversClass(InvalidFormatNameException::class)]
+#[CoversClass(UnknownFormatException::class)]
 #[CoversClass(InvalidAttributeException::class)]
 #[CoversClass(UnencodableDataException::class)]
 #[CoversClass(MalformedPayloadException::class)]
@@ -43,18 +49,18 @@ final class ExceptionsTest extends TestCase
      */
     public static function exceptions(): iterable
     {
-        yield 'duplicate format' => [static fn(): Throwable => InvalidFormatException::duplicateFormat('json'), SerializerCode::DuplicateFormat, Configuration::class, 'An encoder is already registered for the format "json".'];
-        yield 'unknown format' => [static fn(): Throwable => InvalidFormatException::unknownFormat("ya\nml"), SerializerCode::UnknownFormat, Configuration::class, 'No encoder is registered for the format "ya\\nml".'];
-        yield 'empty format' => [static fn(): Throwable => InvalidFormatException::emptyFormat(), SerializerCode::InvalidFormatName, Configuration::class, 'An encoder must name its format with a non-empty string.'];
-        yield 'invalid parameter' => [static fn(): Throwable => InvalidFormatException::invalidParameter(format: 'csv', parameter: 'header', expected: 'a boolean', given: 'string'), SerializerCode::InvalidParameter, Configuration::class, 'The parameter "header" of the format "csv" must be a boolean, string given.'];
+        yield 'duplicate format name quoted' => [static fn(): Throwable => DuplicateFormatException::duplicateFormat("js\non"), SerializerCode::DuplicateFormat, Configuration::class, 'An encoder is already registered for the format "js\\non".'];
+        yield 'format parameter name quoted' => [static fn(): Throwable => InvalidFormatException::parameterNotABoolean(format: 'csv', parameter: "head\ner", givenType: 'string'), SerializerCode::InvalidParameter, Configuration::class, 'The parameter "head\\ner" of the format "csv" must be a boolean, string given.'];
+        yield 'unencodable path quoted' => [static fn(): Throwable => UnencodableDataException::referenceCycle(format: 'xml', path: "a\x1B[31m"), SerializerCode::UnencodableData, Validation::class, 'The format "xml" cannot hold a reference cycle at "a\\u001b[31m".'];
+        yield 'unencodable root cycle' => [static fn(): Throwable => UnencodableDataException::referenceCycle(format: 'json', path: ''), SerializerCode::UnencodableData, Validation::class, 'The format "json" cannot hold a reference cycle at the root.'];
+        yield 'malformed format name quoted' => [static fn(): Throwable => MalformedPayloadException::payloadEmpty(format: "js\non"), SerializerCode::MalformedPayload, Protocol::class, 'The "js\\non" payload is malformed: it is empty.'];
+        yield 'duplicate format' => [static fn(): Throwable => DuplicateFormatException::duplicateFormat('json'), SerializerCode::DuplicateFormat, Configuration::class, 'An encoder is already registered for the format "json".'];
+        yield 'unknown format' => [static fn(): Throwable => UnknownFormatException::unknownFormat("ya\nml"), SerializerCode::UnknownFormat, Configuration::class, 'No encoder is registered for the format "ya\\nml".'];
+        yield 'empty format' => [static fn(): Throwable => InvalidFormatNameException::emptyFormat(), SerializerCode::InvalidFormatName, Configuration::class, 'An encoder must name its format with a non-empty string.'];
         yield 'empty name' => [static fn(): Throwable => InvalidAttributeException::emptyName(), SerializerCode::InvalidAttribute, Configuration::class, '#[Serialize] names a property with an empty string; leave name out to use the property name.'];
         yield 'invalid groups' => [static fn(): Throwable => InvalidAttributeException::invalidGroups(), SerializerCode::InvalidAttribute, Configuration::class, 'The groups of #[Serialize] are a list of non-empty strings.'];
         yield 'undeclared' => [static fn(): Throwable => InvalidAttributeException::undeclared('App\\Dto'), SerializerCode::InvalidAttribute, Configuration::class, '"App\\\\Dto" declares no #[Serialize] property, so there is nothing to serialize or set.'];
         yield 'duplicate name' => [static fn(): Throwable => InvalidAttributeException::duplicateName(class: 'App\\Dto', name: 'id'), SerializerCode::InvalidAttribute, Configuration::class, 'Two properties of "App\\\\Dto" are serialized as "id".'];
-        yield 'unencodable at a path' => [static fn(): Throwable => UnencodableDataException::cannotHold(format: 'csv', path: 'a.0', what: 'a nested array'), SerializerCode::UnencodableData, Validation::class, 'The format "csv" cannot hold a nested array at "a.0".'];
-        yield 'unencodable at the root' => [static fn(): Throwable => UnencodableDataException::cannotHold(format: 'csv', path: '', what: 'records keyed by name'), SerializerCode::UnencodableData, Validation::class, 'The format "csv" cannot hold records keyed by name at the root.'];
-        yield 'unencodable path quoted' => [static fn(): Throwable => UnencodableDataException::cannotHold(format: 'xml', path: "a\x1B[31m", what: 'x'), SerializerCode::UnencodableData, Validation::class, 'The format "xml" cannot hold x at "a\\u001b[31m".'];
-        yield 'malformed payload' => [static fn(): Throwable => MalformedPayloadException::because(format: 'json', reason: 'Syntax error'), SerializerCode::MalformedPayload, Protocol::class, 'The "json" payload is malformed: Syntax error.'];
         yield 'payload mismatch' => [static fn(): Throwable => PayloadMismatchException::doesNotFit(path: 'age', property: 'App\\Dto::$age', type: 'string'), SerializerCode::PayloadMismatch, Validation::class, 'The value at "age" does not fit "App\\\\Dto::$age" (string given).'];
         yield 'parameterNotAString' => [static fn(): Throwable => InvalidFormatException::parameterNotAString(format: 'csv', parameter: 'separator', givenType: 'int'), SerializerCode::InvalidParameter, Configuration::class, 'The parameter "separator" of the format "csv" must be a string, int given.'];
         yield 'parameterNotABoolean' => [static fn(): Throwable => InvalidFormatException::parameterNotABoolean(format: 'csv', parameter: 'header', givenType: 'string'), SerializerCode::InvalidParameter, Configuration::class, 'The parameter "header" of the format "csv" must be a boolean, string given.'];
@@ -110,9 +116,9 @@ final class ExceptionsTest extends TestCase
      */
     public static function failureData(): iterable
     {
-        yield 'duplicateFormat' => [static fn(): Throwable => InvalidFormatException::duplicateFormat('json'), ['format' => 'json']];
-        yield 'unknownFormat' => [static fn(): Throwable => InvalidFormatException::unknownFormat('yaml'), ['format' => 'yaml']];
-        yield 'emptyFormat' => [static fn(): Throwable => InvalidFormatException::emptyFormat(), []];
+        yield 'duplicateFormat' => [static fn(): Throwable => DuplicateFormatException::duplicateFormat('json'), ['format' => 'json']];
+        yield 'unknownFormat' => [static fn(): Throwable => UnknownFormatException::unknownFormat('yaml'), ['format' => 'yaml']];
+        yield 'emptyFormat' => [static fn(): Throwable => InvalidFormatNameException::emptyFormat(), []];
         yield 'parameterNotAString' => [static fn(): Throwable => InvalidFormatException::parameterNotAString(format: 'csv', parameter: 'separator', givenType: 'int'), ['format' => 'csv', 'parameter' => 'separator', 'givenType' => 'int']];
         yield 'parameterNotABoolean' => [static fn(): Throwable => InvalidFormatException::parameterNotABoolean(format: 'csv', parameter: 'header', givenType: 'string'), ['format' => 'csv', 'parameter' => 'header', 'givenType' => 'string']];
         yield 'parameterNotAnInteger' => [static fn(): Throwable => InvalidFormatException::parameterNotAnInteger(format: 'json', parameter: 'depth', givenType: 'float'), ['format' => 'json', 'parameter' => 'depth', 'givenType' => 'float']];
@@ -186,18 +192,20 @@ final class ExceptionsTest extends TestCase
     }
 
     #[Test]
-    public function theFactoriesThatTakeATextAreDeprecated(): void
+    public function theFactoriesThatTakeATextAreAbsent(): void
     {
         foreach ([[InvalidFormatException::class, 'invalidParameter'], [MalformedPayloadException::class, 'because'], [UnencodableDataException::class, 'cannotHold']] as [$class, $method]) {
-            self::assertMatchesRegularExpression('/@deprecated 3\.1\.0 Removed in 4\.0\.0/', (string) new \ReflectionMethod($class, $method)->getDocComment(), $method);
+            self::assertFalse(method_exists($class, $method), $method);
         }
     }
 
     #[Test]
-    public function theInheritedConstructorsAreDeprecated(): void
+    public function theConcreteConstructorsArePrivateAndDoNotAcceptACode(): void
     {
-        foreach ([ConfigurationException::class, InvalidAttributeException::class, InvalidFormatException::class, MalformedPayloadException::class, PayloadMismatchException::class, UnencodableDataException::class, UnsupportedInputException::class] as $class) {
-            self::assertMatchesRegularExpression('/@deprecated 3\.1\.0 Private in 4\.0\.0/', (string) new \ReflectionMethod($class, '__construct')->getDocComment(), $class);
+        foreach ([ConfigurationException::class, InvalidAttributeException::class, InvalidFormatException::class, MalformedPayloadException::class, PayloadMismatchException::class, UnencodableDataException::class, UnsupportedInputException::class, DuplicateFormatException::class, InvalidFormatNameException::class, UnknownFormatException::class] as $class) {
+            $constructor = new \ReflectionMethod($class, '__construct');
+            self::assertTrue($constructor->isPrivate(), $class);
+            self::assertSame('message', $constructor->getParameters()[0]->getName(), $class);
         }
     }
 
@@ -223,8 +231,8 @@ final class ExceptionsTest extends TestCase
     {
         $cause = new LogicException('cause');
 
-        self::assertSame($cause, UnencodableDataException::cannotHold(format: 'json', path: 'a', what: 'x', previous: $cause)->getPrevious());
-        self::assertSame($cause, MalformedPayloadException::because(format: 'json', reason: 'x', previous: $cause)->getPrevious());
+        self::assertSame($cause, UnencodableDataException::jsonNotUtf8(format: 'json', path: 'a', previous: $cause)->getPrevious());
+        self::assertSame($cause, MalformedPayloadException::jsonNotParsable(format: 'json', previous: $cause)->getPrevious());
         self::assertSame($cause, PayloadMismatchException::doesNotFit(path: 'a', property: 'A::$a', type: 'int', previous: $cause)->getPrevious());
     }
 

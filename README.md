@@ -351,12 +351,20 @@ declared one.
 
 ## Errors
 
+The unreleased 4.0.0 candidate removes the legacy exception constructors
+and text factories; registry errors have distinct concrete types. See
+[ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) for the
+3.x migration.
+
 Every exception implements `SerializerException` and carries a code from
 SER 3500–3599:
 
 | Code | Exception | Family | Meaning |
 |---|---|---|---|
-| 3501–3504 | InvalidFormatException | Configuration | a format registered twice, unknown or unnamed; a parameter of the wrong type or value |
+| 3501 | DuplicateFormatException | Configuration | a format registered twice |
+| 3502 | UnknownFormatException | Configuration | no encoder registered for the format |
+| 3503 | InvalidFormatNameException | Configuration | an unnamed format |
+| 3504 | InvalidFormatException | Configuration | a parameter of the wrong type or value |
 | 3505 | InvalidAttributeException | Configuration | `#[Serialize]` with an empty name or invalid groups, two properties under one name, an object that declares nothing |
 | 3521 | UnencodableDataException | Validation | data the format cannot hold, with its path |
 | 3522 | MalformedPayloadException | Protocol | a payload that breaks its format's grammar |

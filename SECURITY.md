@@ -66,6 +66,30 @@ application data ─► PlainData (plain or refused) ─► encoder ─► paylo
 | Values leaking through logs | Exception messages name formats, parameters, paths of keys and types, never values or payload text, quoted through kariricode/exception (control characters neutralized); `SerializationStartedEvent` carries no data | `SerializationCompletedEvent` holds data and payload by design: log `payloadSize()`, not the result | V16.2.5 |
 | Shared state between requests | Encoders, contexts, results and the engine are immutable; DTOs are hydrated into copies; libxml's internal-errors setting is restored and its buffer cleared around each read; no static state | A registry is mutable until shared: register at boot | V15.4 |
 
+## Availability boundary
+
+- Bound untrusted request bodies and uploads before parsing, irrespective
+  of format. In addition to bytes, bound the number and size of records,
+  fields, and keys appropriate to CSV and query-string workloads.
+- JSON reading, canonicalization, and query-name nesting use configured
+  depth limits. JSON canonicalization also sorts object names and encodes each
+  value; bound input size and member count before canonicalizing.
+- Opt-in numeric observation has explicit positive input-byte and work
+  budgets; these do not replace application transport limits.
+- XML relies on native libxml parser limits as well as refusing document
+  types; the application still owns input bytes and concurrency.
+- Attribute serialization traverses annotated object graphs, refusing cycles
+  and nesting beyond the selected depth. Hydration accepts finite maps and
+  application-constructed targets; it rejects repeated active pairs of
+  payload references and target identities. The caller owns domain-specific
+  size and work bounds, including custom inspectors, encoders, and appliers.
+- Bound execution time and simultaneous requests at the application or
+  worker boundary. A library input limit does not establish availability of
+  the surrounding deployment, and timeout handling belongs to that boundary.
+
+A standalone encoded value is not universally sanitized. Apply the validation
+and context-specific output encoding appropriate to the eventual interpreter.
+
 ## ASVS 5.0
 
 Level 2 is the target. The controls above map to these tests:
@@ -120,7 +144,8 @@ Level 2 is the target. The controls above map to these tests:
   document types in any XML encoder you add.
 - Redact `SerializationCompletedEvent::$result` before writing it to
   logs.
-- Treat `InvalidFormatException` and `InvalidAttributeException` as bugs
+- Treat the configuration-family registry and parameter exceptions and
+  `InvalidAttributeException` as bugs
   in the setup, `MalformedPayloadException` as a 400 and
   `UnencodableDataException` and `PayloadMismatchException` as data that
   breaks a rule.

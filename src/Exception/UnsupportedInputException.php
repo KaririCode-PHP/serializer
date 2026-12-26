@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Exception;
 
-use KaririCode\Exception\ErrorCode;
 use KaririCode\Exception\ValidationException as ValidationBase;
 
 // ── Exception: UnsupportedInputException ─────────────────────────────
@@ -40,17 +39,14 @@ final class UnsupportedInputException extends ValidationBase implements Serializ
     /** The debug type of the input the processor cannot take. */
     public private(set) string $givenType = '';
 
-    /**
-     * @deprecated 3.1.0 Private in 4.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-009).
-     */
-    public function __construct(ErrorCode $errorCode, string $message, ?\Throwable $previous = null)
+    private function __construct(string $message)
     {
-        parent::__construct(errorCode: $errorCode, message: $message, previous: $previous);
+        parent::__construct(errorCode: SerializerCode::UnsupportedInput, message: $message);
     }
 
     public static function notAnArray(string $type): self
     {
-        $unsupported = new self(SerializerCode::UnsupportedInput, "The serialization processor expects an array, {$type} given.");
+        $unsupported = new self("The serialization processor expects an array, {$type} given.");
         $unsupported->givenType = $type;
 
         return $unsupported;
@@ -58,7 +54,7 @@ final class UnsupportedInputException extends ValidationBase implements Serializ
 
     public static function notAString(string $type): self
     {
-        $unsupported = new self(SerializerCode::UnsupportedInput, "The deserialization processor expects a string payload, {$type} given.");
+        $unsupported = new self("The deserialization processor expects a string payload, {$type} given.");
         $unsupported->givenType = $type;
 
         return $unsupported;

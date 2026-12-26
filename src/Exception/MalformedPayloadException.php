@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Exception;
 
-use KaririCode\Exception\ErrorCode;
 use KaririCode\Exception\ProtocolException as ProtocolBase;
 use Throwable;
 
@@ -64,18 +63,15 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
     /** The byte of the JSON text, counting from 0, where the name or the number starts. */
     public private(set) ?int $offset = null;
 
-    /**
-     * @deprecated 3.1.0 Private in 4.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-009).
-     */
-    public function __construct(ErrorCode $errorCode, string $message, ?Throwable $previous = null)
+    private function __construct(string $message, ?Throwable $previous = null)
     {
-        parent::__construct(errorCode: $errorCode, message: $message, previous: $previous);
+        parent::__construct(errorCode: SerializerCode::MalformedPayload, message: $message, previous: $previous);
     }
 
 
     public static function queryNestsTooDeep(string $format, int $depth): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: a name nests deeper than the depth limit ({$depth}).");
+        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: a name nests deeper than the depth limit ({$depth}).");
         $malformed->format = $format;
         $malformed->depth = $depth;
 
@@ -84,7 +80,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function queryAppendsPastTheLastKey(string $format): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload is malformed: a name appends past the largest integer key.');
+        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: a name appends past the largest integer key.');
         $malformed->format = $format;
 
         return $malformed;
@@ -92,7 +88,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function csvEnclosureNeverClosed(string $format, int $record): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: in record {$record}, an enclosure is never closed.");
+        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: in record {$record}, an enclosure is never closed.");
         $malformed->format = $format;
         $malformed->record = $record;
 
@@ -101,7 +97,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function csvEnclosureFollowedByText(string $format, int $record): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: in record {$record}, a closing enclosure is followed by a character other than a separator or a line break.");
+        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: in record {$record}, a closing enclosure is followed by a character other than a separator or a line break.");
         $malformed->format = $format;
         $malformed->record = $record;
 
@@ -110,7 +106,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function csvHeaderRepeatsAName(string $format): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload is malformed: the header repeats a name.');
+        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: the header repeats a name.');
         $malformed->format = $format;
 
         return $malformed;
@@ -118,7 +114,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function csvRecordWidthDiffers(string $format, int $record, int $fields, int $headerFields): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: record {$record} has {$fields} fields, the header {$headerFields}.");
+        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: record {$record} has {$fields} fields, the header {$headerFields}.");
         $malformed->format = $format;
         $malformed->record = $record;
         $malformed->fields = $fields;
@@ -129,7 +125,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function xmlDeclaresADocumentType(string $format): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload is malformed: it declares a document type, which is refused.');
+        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: it declares a document type, which is refused.');
         $malformed->format = $format;
 
         return $malformed;
@@ -137,7 +133,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function payloadEmpty(string $format): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload is malformed: it is empty.');
+        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: it is empty.');
         $malformed->format = $format;
 
         return $malformed;
@@ -145,7 +141,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function xmlNotWellFormed(string $format, int $line): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: it is not well-formed (line {$line}).");
+        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: it is not well-formed (line {$line}).");
         $malformed->format = $format;
         $malformed->payloadLine = $line;
 
@@ -154,7 +150,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function jsonNotParsable(string $format, ?Throwable $previous = null): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload is malformed: it is not valid JSON (the previous exception says why).', previous: $previous);
+        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: it is not valid JSON (the previous exception says why).', previous: $previous);
         $malformed->format = $format;
 
         return $malformed;
@@ -162,7 +158,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function jsonRepeatsAName(string $format, int $offset): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: an object repeats a name (at byte {$offset}).");
+        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: an object repeats a name (at byte {$offset}).");
         $malformed->format = $format;
         $malformed->offset = $offset;
 
@@ -171,7 +167,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function jsonInputLimitExceeded(string $format): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload exceeds the input byte limit.');
+        $malformed = new self(message: 'The ' . self::quote($format) . ' payload exceeds the input byte limit.');
         $malformed->format = $format;
 
         return $malformed;
@@ -179,7 +175,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function jsonObservationBudgetExceeded(string $format): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload exceeds the numerical observation work limit.');
+        $malformed = new self(message: 'The ' . self::quote($format) . ' payload exceeds the numerical observation work limit.');
         $malformed->format = $format;
 
         return $malformed;
@@ -187,7 +183,7 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function jsonNumberWouldChange(string $format, int $offset): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: a number would change when PHP reads it (at byte {$offset}).");
+        $malformed = new self(message: 'The ' . self::quote($format) . " payload is malformed: a number would change when PHP reads it (at byte {$offset}).");
         $malformed->format = $format;
         $malformed->offset = $offset;
 
@@ -196,20 +192,10 @@ final class MalformedPayloadException extends ProtocolBase implements Serializer
 
     public static function jsonRootNotAContainer(string $format): self
     {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . ' payload is malformed: the root is not an object or an array.');
+        $malformed = new self(message: 'The ' . self::quote($format) . ' payload is malformed: the root is not an object or an array.');
         $malformed->format = $format;
 
         return $malformed;
     }
 
-    /**
-     * @deprecated 3.1.0 Removed in 4.0.0: use the named constructor of the rule, such as payloadEmpty(); a reason from a parser goes in the previous exception (E-047) (Specification 4.8.1 §8.4; ADR-009).
-     */
-    public static function because(string $format, string $reason, ?Throwable $previous = null): self
-    {
-        $malformed = new self(errorCode: SerializerCode::MalformedPayload, message: 'The ' . self::quote($format) . " payload is malformed: {$reason}.", previous: $previous);
-        $malformed->format = $format;
-
-        return $malformed;
-    }
 }

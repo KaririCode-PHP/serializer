@@ -12,7 +12,7 @@ namespace KaririCode\Serializer\Contract;
  * Keeps one encoder per format name, so the engine and the processors
  * resolve a format the application names in configuration or per call.
  * Registering a format twice, or under an empty name, and resolving one
- * no encoder was registered for throw InvalidFormatException.
+ * no encoder was registered for throw UnknownFormatException.
  *
  * Preconditions: register at boot, before the registry is shared.
  *

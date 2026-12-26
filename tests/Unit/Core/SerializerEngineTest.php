@@ -14,6 +14,7 @@ use KaririCode\Serializer\Event\Operation;
 use KaririCode\Serializer\Event\SerializationCompletedEvent;
 use KaririCode\Serializer\Event\SerializationStartedEvent;
 use KaririCode\Serializer\Exception\InvalidFormatException;
+use KaririCode\Serializer\Exception\UnknownFormatException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use KaririCode\Serializer\Core\Result\SerializationResult;
 use KaririCode\Serializer\Tests\Support\ArrayChain;
@@ -73,7 +74,7 @@ final class SerializerEngineTest extends TestCase
         $engine = new SerializerEngine(registry: $registry);
 
         self::assertSame($registry, $engine->registry);
-        $this->expectException(InvalidFormatException::class);
+        $this->expectException(UnknownFormatException::class);
         $this->expectExceptionMessage('[SER_3502] No encoder is registered for the format "json".');
 
         $engine->serialize(['a' => 1]);
@@ -414,7 +415,7 @@ final class SerializerEngineTest extends TestCase
             try {
                 $call();
                 self::fail('no exception');
-            } catch (InvalidFormatException $error) {
+            } catch (UnknownFormatException $error) {
                 self::assertSame('[SER_3502] No encoder is registered for the format "yaml".', $error->getMessage());
             }
         }

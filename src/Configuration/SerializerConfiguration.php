@@ -14,7 +14,7 @@ namespace KaririCode\Serializer\Configuration;
  * ('pretty' for json and xml). A call's own parameters override both.
  *
  * Preconditions: the default format is registered when the engine first
- * uses it; an unknown one throws InvalidFormatException then.
+ * uses it; an unknown one throws UnknownFormatException then.
  *
  * Thread-safety: immutable.
  *
