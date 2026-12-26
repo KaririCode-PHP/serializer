@@ -372,7 +372,7 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The quality record of the prior released 3.3.0 revision is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality). The declaration remains unchanged while the current development target is [Specification 4.10.0](https://github.com/KaririCode-PHP/specification/tree/2e04f0f1a913da6c5cb54253953eaa80fae3eb3e). Adopting the admitted DevKit 1.13.0 does not establish admission of this candidate. Measured performance, owner G6 policy and applicable current conformance evidence remain required.
 
 | Standard | Declared in `composer.json` |
 |---|---|
@@ -382,6 +382,8 @@ This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS
 | Error codes | SER 3500–3599 |
 
 ### Quality gates
+
+Historical release evidence (3.3.0), not a verdict for subsequent candidates:
 
 | Gate | Result |
 |---|---|
@@ -403,7 +405,7 @@ The 40 public types tagged `@api` are covered: within 3.x, a release does not re
 
 The tools come from
 [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`); nothing
-is in `require-dev`.
+is in `require-dev`. Use the published admitted 1.13.0 artifact and verify its exact signed tag, source and build provenance as in the development workflow. Existing locks and gate thresholds stay unchanged.
 
 ```bash
 composer install   # the runtime dependencies

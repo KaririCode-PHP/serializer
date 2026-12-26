@@ -6,6 +6,11 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Adopt the signed and admitted DevKit 1.13.0 and target Specification
+  4.10.0 while retaining the existing manifest declaration and admission gates.
+
 ### Added
 
 - Opt-in `StrictJsonReader::readObserved()` retains exact numeric tokens,
