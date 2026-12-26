@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- Bound UTF-8 error diagnostics, including direct public calls and failed
+  JSON encoding of circular arrays, without changing the successful encode
+  path. Track active array references and allow their reuse across siblings.
+
 ### Breaking changes (4.0.0 candidate)
 
 - Complete the ADR-009 migration (ADR-012): private fixed-code exception

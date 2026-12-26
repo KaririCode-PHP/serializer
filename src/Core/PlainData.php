@@ -7,6 +7,7 @@ namespace KaririCode\Serializer\Core;
 use BackedEnum;
 use KaririCode\Contract\SerializableData;
 use KaririCode\Serializer\Exception\UnencodableDataException;
+use ReflectionReference;
 use UnitEnum;
 
 // ── Core: PlainData ──────────────────────────────────────────────────
@@ -112,13 +113,17 @@ final class PlainData
 
     /**
      * Returns the path of the first string or key that is not valid UTF-8,
-     * or null when every one is.
+     * or null when every one is. Refuses a reference cycle or nesting past
+     * the configured depth (root at level one), even when called directly.
      * @param array<array-key, mixed> $data
      */
-    public static function firstInvalidUtf8(array $data, string $path = ''): ?string
+    public static function firstInvalidUtf8(array $data, string $path = '', int $depth = 512): ?string
     {
-        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string}> $parents */
+        self::assertDepth(format: 'json', path: $path, depth: $depth, level: 1);
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, ?string}> $parents */
         $parents = [];
+        /** @var array<string, true> $active */
+        $active = [];
         $keys = array_keys($data);
         $cursor = 0;
 
@@ -128,7 +133,11 @@ final class PlainData
                     return null;
                 }
 
-                [$data, $keys, $cursor, $path] = array_pop($parents);
+                [$data, $keys, $cursor, $path, $owner] = array_pop($parents);
+                if ($owner !== null) {
+                    unset($active[$owner]);
+                }
+
                 continue;
             }
 
@@ -139,13 +148,36 @@ final class PlainData
             }
 
             if (is_array($data[$key])) {
-                $parents[] = [$data, $keys, $cursor, $path];
+                self::assertDepth(format: 'json', path: $at, depth: $depth, level: count($parents) + 2);
+                $owner = self::claimUtf8Reference(data: $data, key: $key, path: $at, active: $active);
+                $parents[] = [$data, $keys, $cursor, $path, $owner];
                 $data = $data[$key];
                 $keys = array_keys($data);
                 $cursor = 0;
                 $path = $at;
             }
         }
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     * @param array<string, true> $active
+     */
+    private static function claimUtf8Reference(array $data, int|string $key, string $path, array &$active): ?string
+    {
+        $reference = ReflectionReference::fromArrayElement($data, $key);
+        if ($reference === null) {
+            return null;
+        }
+
+        $id = $reference->getId();
+        if (isset($active[$id])) {
+            throw UnencodableDataException::referenceCycle(format: 'json', path: $path);
+        }
+
+        $active[$id] = true;
+
+        return $id;
     }
 
     private static function invalidText(mixed $value): bool

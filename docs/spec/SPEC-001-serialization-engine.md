@@ -85,6 +85,14 @@ the root array being level 1 and a `SerializableData` object a level of
 its own. Paths join keys with dots (`items.0.price`); the root is "the
 root".
 
+The UTF-8 diagnostic traversal, `PlainData::firstInvalidUtf8()`, follows
+the same array depth rule (default 512), including direct calls. It refuses
+an active array reference cycle before descending again; references reused
+in separate completed branches are allowed. JSON error diagnostics use the
+configured encoder depth. An invalid string or key still reports the first
+path in traversal order. These controls prevent a failed JSON operation or
+direct diagnostic call from performing an unbounded recursive walk.
+
 ## 4. The Context
 
 `SerializationContext` exposes `$format` and `$parameters`, and reads

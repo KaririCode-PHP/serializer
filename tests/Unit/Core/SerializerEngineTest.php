@@ -467,6 +467,69 @@ final class SerializerEngineTest extends TestCase
         self::assertSame('a.1', PlainData::firstInvalidUtf8(['a' => ['ok', "\xFF"]]));
     }
 
+    #[Test]
+    #[Group('fail-closed')]
+    public function utf8DiagnosticRejectsReferenceCycleIndependentlyOfDepth(): void
+    {
+        $cycle = [];
+        $cycle['self'] = &$cycle;
+
+        try {
+            PlainData::firstInvalidUtf8(data: $cycle, depth: 2_147_483_647);
+            self::fail('A circular diagnostic input was accepted.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('self.self', $error->path);
+            self::assertNull($error->depth);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function utf8DiagnosticRejectsDepthBeforeDescending(): void
+    {
+        self::assertNull(PlainData::firstInvalidUtf8(data: ['a' => ['ok']], depth: 2));
+        self::assertSame('a.0', PlainData::firstInvalidUtf8(data: ['a' => ["\xFF"]], depth: 2));
+
+        try {
+            PlainData::firstInvalidUtf8(data: ['a' => ['b' => []]], path: 'root', depth: 2);
+            self::fail('The diagnostic exceeded its depth limit.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('root.a.b', $error->path);
+            self::assertSame(2, $error->depth);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function utf8DiagnosticUsesTheDefaultDepthAndCountsTheRoot(): void
+    {
+        self::assertNull(PlainData::firstInvalidUtf8(self::nested(512)));
+        self::assertNull(PlainData::firstInvalidUtf8(data: self::nested(513), depth: 513));
+
+        try {
+            PlainData::firstInvalidUtf8(self::nested(513));
+            self::fail('The default diagnostic depth was not enforced.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame(512, $error->depth);
+        }
+
+        try {
+            PlainData::firstInvalidUtf8(data: [], depth: 0);
+            self::fail('A zero diagnostic depth was accepted.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame(0, $error->depth);
+        }
+    }
+
+    #[Test]
+    public function utf8DiagnosticPermitsReferenceReuseAcrossSiblings(): void
+    {
+        $shared = ['text' => 'valid'];
+        $data = ['left' => &$shared, 'right' => &$shared, 'bad' => "\xFF"];
+
+        self::assertSame('bad', PlainData::firstInvalidUtf8($data));
+    }
+
     /**
      * @return array<array-key, mixed> arrays nested $levels deep, the root included
      */

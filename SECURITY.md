@@ -72,7 +72,9 @@ application data ─► PlainData (plain or refused) ─► encoder ─► paylo
   of format. In addition to bytes, bound the number and size of records,
   fields, and keys appropriate to CSV and query-string workloads.
 - JSON reading, canonicalization, and query-name nesting use configured
-  depth limits. JSON canonicalization also sorts object names and encodes each
+  depth limits. UTF-8 error diagnostics enforce the same depth limit and
+  refuse active array reference cycles, even on direct invocation.
+  JSON canonicalization also sorts object names and encodes each
   value; bound input size and member count before canonicalizing.
 - Opt-in numeric observation has explicit positive input-byte and work
   budgets; these do not replace application transport limits.

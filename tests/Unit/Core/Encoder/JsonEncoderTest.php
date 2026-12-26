@@ -26,6 +26,22 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PlainData::class)]
 final class JsonEncoderTest extends TestCase
 {
+    #[Test]
+    #[Group('fail-closed')]
+    public function directEncoderCannotExhaustMemoryWhileDiagnosingAReferenceCycle(): void
+    {
+        $cycle = [];
+        $cycle['self'] = &$cycle;
+
+        try {
+            (new JsonEncoder())->encode($cycle, new FormatContext(format: 'json', parameters: ['depth' => 2_147_483_647]));
+            self::fail('The direct encoder accepted a reference cycle.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('self.self', $error->path);
+            self::assertNull($error->depth);
+        }
+    }
+
     /**
      * @return iterable<string, array{array<array-key, mixed>, array<string, mixed>, string}>
      */
