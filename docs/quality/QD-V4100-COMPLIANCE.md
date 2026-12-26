@@ -7,12 +7,12 @@ control is not an admission verdict.
 
 **Date:** 2026-12-26. **Version:** Unreleased (proposed 3.4.0; previous released
 version 3.3.0). **Candidate:** [PR #19](https://github.com/KaririCode-PHP/serializer/pull/19),
-runtime revision `a326a4c97cbbc0c4e36d747b0116a38184bae139`, tree
-`05e68e10e77fb913d2e9db3ecccb5f42284b9e45`. Local exact measurements
-identified revision `232f89af05a23bbd7ae98d52ebd7e432868f7871` with the
-same complete Git tree and parent. Publication verified that tree without
-a source difference. Neither commit's local results establish that a remote
-CI run passed. This record refers to the tested runtime revision, not to
+runtime revision `f0b52c4a70e268dd4303ade1c6ea1c61aa9e6858`, tree
+`4d32a556207427cd60543eef6519e81c3a416979`. Local exact measurements
+identified revision `b91d54bab29497493bdbd0e68a86ff203b2e71ef` with the
+same complete Git tree; both local commits were independently mapped to
+remote commits and checked by an independent fetch and zero source diff.
+Local test results and remote CI are recorded separately. This record refers to the tested runtime revision, not to
 its own subsequent documentation commit.
 
 **Standards:** Verification target [Specification 4.10.0](https://github.com/KaririCode-PHP/specification/tree/2e04f0f1a913da6c5cb54253953eaa80fae3eb3e),
@@ -33,13 +33,13 @@ following results concern the exact tested runtime tree.
 | Code style | `kcode quality` | @PER-CS3x0, 0 files to fix | Passed | PASS |
 | Complexity | `kcode complexity src tools/complexity-baseline.json` | §13 budgets, cognitive-complexity rule | 228 methods, 0 accepted breaches | PASS |
 | Algorithmic cost | `kcode perf:audit` | 0 findings outside baseline | 45 files, 0 findings | PASS |
-| Instruction counts | `kcode perf:cachegrind` | Every configured lane within 1% (§13.4) | serializer-serialize OPcache: 156,781,083 vs 159,600,421 (−1.7665%); JIT: 121,272,431 vs 127,949,431 (−5.2185%); PHP 8.4.29, Valgrind 3.24.0 | PASS |
-| Unit and integration suites | `kcode quality`, `kcode test --coverage` | Every suite passes; failOn* enabled | 744 tests, 28,246 assertions, all suites passed; same counts under authentic Xdebug develop, nesting limit 512 | PASS |
-| Coverage | `kcode test --coverage` | §19.5 line and branch floors: 90% domain, 80% overall | PCOV 978/978 lines; Xdebug 978/978 lines and 909/938 branches (96.91% overall), Core 801/830 branches (96.51%), ValueObject 5/5; every other executable top-level scope 100% branch coverage | PASS |
-| Mutation | `kcode run infection --threads=2 --only-covering-test-cases --no-progress --show-mutations=0` | MSI ≥ 80% and covered-code MSI ≥ 80% (both configured in infection.json5) | 1,702 generated; 1,651 directly killed; 29 escaped; 17 errors; 5 timeouts; 0 skipped, ignored or uncovered; tool MSI and covered MSI 98.3%, MCC 100%; conservative direct-kill ratio 97.00%; exit 0 | PASS (configured score; anomalies disclosed) |
+| Instruction counts | `kcode perf:cachegrind` | Every configured lane within 1% (§13.4) | serializer-serialize OPcache: 157,411,755 vs 159,600,421 (−1.3713%); JIT: 121,337,420 vs 127,949,431 (−5.1677%); PHP 8.4.29, Valgrind 3.24.0 | PASS |
+| Unit and integration suites | `kcode quality`, `kcode test --coverage` | Every suite passes; failOn* enabled | 746 tests, 28,251 assertions, all suites passed; same counts under authentic Xdebug develop, nesting limit 512 | PASS |
+| Coverage | `kcode test --coverage` | §19.5 line and branch floors: 90% domain, 80% overall | Xdebug 982/982 lines and 911/940 branches (96.91% overall), Core 803/832 branches (96.51%), ValueObject 5/5; every other executable top-level scope 100% branch coverage | PASS |
+| Mutation | `kcode run infection --threads=max --only-covering-test-cases --no-progress --show-mutations=0` | MSI ≥ 80% and covered-code MSI ≥ 80% (both configured in infection.json5) | 1,700 generated; 1,648 directly killed; 30 escaped; 17 errors; 5 timeouts; 0 skipped, ignored or uncovered; tool MSI and covered MSI 98.24%, MCC 100%; conservative direct-kill ratio 96.94%; exit 0 | PASS (configured score; anomalies disclosed) |
 | Conformance | `kcode test` (includes conformance suite) | All §29.2 rules | Existing executable conformance suite passed with all suites; independent complete current-rule disposition remains open | PASS (executed suite only) |
 | Type coverage | `kcode quality` | Psalm errorLevel 1, 0 errors, no baseline | Passed | PASS |
-| Security | `composer security`; required `kcode security:scan` | §24.1 gate passed, all applicable providers | Both locked Composer audits completed without advisories; secret scan clean and self-test passed. Owner-approved policy and complete G6 provider evidence not established | BLOCKED |
+| Security | `composer security`; required `kcode security:scan` | §24.1 gate passed, all applicable providers | Both locked Composer audits completed without advisories; secret scan clean and self-test passed. Owner-approved policy applied; four of six providers completed with zero findings; two isolated Composer audits incomplete. Fail-closed suite: 168 tests, 422 assertions | BLOCKED |
 
 Supplementary configuration and documentation checks:
 
@@ -59,15 +59,15 @@ individual review remains open.
 
 The full Xdebug coverage command `kcode test --coverage --path-coverage
 --coverage-xml <artifact-directory> --coverage-text=<summary>
---only-summary-for-coverage-text` completed with the same 744 tests and 28,246
+--only-summary-for-coverage-text` completed with the same 746 tests and 28,251
 assertions. Native Xdebug 3.4.5 develop/coverage mode, nesting limit 512,
-PCOV disabled: 978/978 lines, 909/938 branches (96.91%) overall, 801/830
+PCOV disabled: 982/982 lines, 911/940 branches (96.91%) overall, 803/832
 branches in Core (96.51%), and 5/5 in ValueObject. The remaining executable
 top-level scopes each have 100% branch and line coverage; Contract has no
-executable lines. The optional full path metric is 446/1,159 (38.48%),
+executable lines. The optional full path metric is 446/1,160 (38.45%),
 not the branch metric required by §19.5. The first instrumented run
 exhausted the 128 MiB local PHP memory limit; a scoped 1 GiB
-instrumentation-only limit allowed the unchanged suite to finish (101.80 s).
+instrumentation-only limit allowed the unchanged suite to finish (101.80 s on the prior candidate; 124.48 s on the current candidate).
 No runtime source, repository configuration, normative coverage floor or
 production memory limit was changed.
 
@@ -119,9 +119,62 @@ not a recalibration or replacement for the earlier paired evidence.
 The data supports investigating frame construction and interpreter cost,
 not changing UTF-16 ordering or escaping. Parallel stacks are not a verified
 optimization, and the tested top-frame cursor prototype was rejected.
+A subsequent minimal cursor plus implicit list-index prototype, tested outside
+the candidate in both native modes with the same canonical workload, reduced
+full-process instructions by 3.4896% / 5.0798% in shallow/deep OPcache and
+1.6151% in shallow JIT, but increased deep JIT cost by 3.5899%.
+The identical output hashes do not offset this regression. The variant was
+not incorporated. Its archive SHA-256 is
+`c47b7c4e3ba5d170a570876a5046b681be1c5e60a11246875e16bca52b0d384d`.
+
 The remaining CanonicalJson-only overhead is explicitly **OPEN** for the
 maintainer's performance decision. It is not waived by the configured
 lane passing, nor represented as a failure of the configured lane.
+
+## Active object identity map and fail-closed evidence
+
+The current PlainData traversal retains one invocation-local map of active
+SerializableData identities, rather than copying the ancestor list at each
+object. A frame releases only the identity it owns, not an array's enclosing
+identity. Two regression tests distinguish permitted sibling reuse from an
+object cycle through an intervening array. A deterministic differential run
+over 1,500 object graphs and varying depth limits produced 422 identical
+successful outcomes and 1,078 identical rejections (class, code, path and
+message). Both output records have SHA-256
+`6859cfd80620c887e73bdf850da6181b6fb616300fe5143bfb3312168014de9e`.
+
+Supplemental native full-process Cachegrind comparisons, PCOV disabled and
+identical serialized output hashes, show the following changes relative to
+the prior active list. Both PHP modes are checked at runtime.
+
+| Input | OPcache | JIT |
+|---|---:|---:|
+| Scalar array | +0.0048% | +0.0526% |
+| 200 SerializableData objects | −27.3426% | −26.2053% |
+| 500 SerializableData objects | −39.0831% | −35.8228% |
+
+The formal signed-reference serializer lane remains unchanged and passed.
+The `fail-closed` group executed 168 tests and 422 assertions, including
+adversarial parser inputs, cycle/depth limits, disallowed DTO properties, and
+failed operation isolation. SECURITY.md names the current target and maps
+bounded numeric observation to its tests without claiming new admission.
+
+The owner approved the six-provider G6 configuration, including OpenGrep
+2.2.0 for both code and configuration rules. Owner policy SHA-256
+`7ea49710bc6e7d638b83fec1c08efb065a69e2e5865c3d37f87d8bfd4528dbf2`;
+owner configuration SHA-256
+`48766d8a6796a905326e6defe75ecfed75582bb4ba5c8bc9681bfce82d70a642`.
+The exact local candidate scan completed Gitleaks, Psalm taint and both
+OpenGrep providers without findings. Both isolated Composer audits were
+incomplete because the isolated processes could not resolve the package
+repository hostname. G6 returned exit 2, evidence SHA-256
+`0357a44b2b333463d60c7de2981785937a82b0a9c240c9ed6e3c3d541c3a83b3`.
+The initial scan and cache rescan are retained: an ignored, generated
+PHP CS Fixer cache triggered a Gitleaks finding of unknown severity; its
+unchanged bytes were archived outside the project before the clean rescan.
+No tracked source, policy, or scanner rule was altered. The ordinary
+`composer security` invocation completed both audits with no advisories;
+that is not a substitute for a complete isolated §24 run.
 
 ## Reproduction and provenance
 
@@ -150,7 +203,14 @@ lane passing, nor represented as a failure of the configured lane.
   evidence for the runtime revision, not this subsequent documentation
   candidate. The first documentation-only revision `a361bf6813ca40c802c73d714d47aca378a84b04`
   also passed all three jobs in [run 51988616439](https://github.com/KaririCode-PHP/serializer/actions/runs/51988616439).
-  The subsequent branch-coverage record revision requires its own CI.
+  The branch-coverage record revision `c16aa786fc811f001f85e6109188147bfa72006d`
+  passed all three jobs in [run 51989461074](https://github.com/KaririCode-PHP/serializer/actions/runs/51989461074).
+  The current runtime revision passed all three jobs in
+  [run 51991309306](https://github.com/KaririCode-PHP/serializer/actions/runs/51991309306).
+- Current exact local candidate artifact SHA-256
+  `0ed95dbb6deb7604fa603ad404028685f878b8016d4a7a91b324a3c338b32458`.
+  The separate ordinary Composer security log SHA-256 is
+  `61a5a5e08a4b36fe187fc37d5796d4f4a4cec6db3bf529ef05939a00528a9e52`.
 
 Re-run the listed DevKit commands using the admitted artifact and locked
 dependencies; for native local runs use the supported `--no-docker` mode.
@@ -168,7 +228,7 @@ itself establish full admission.
 | G3 | OPEN: independent no-P0 review is not automated or scored |
 | G4 | PASS: both levels declared, spec:check accepts them; not a proof of their current verification |
 | G5 | OPEN: executable conformance suite passes; complete current-rule and antipattern disposition not established |
-| G6 | BLOCKED: §24 security verdict, owner-approved policy, current ASVS L2 control and fail-closed evidence not wholly established |
+| G6 | BLOCKED: §24 owner policy and fail-closed execution recorded; isolated Composer audits incomplete; complete applicable ASVS L2 disposition remains open |
 
 The historical [QD-V480-COMPLIANCE](QD-V480-COMPLIANCE.md) record remains evidence
 for its own released revision only. The existing [security policy](../../SECURITY.md)
