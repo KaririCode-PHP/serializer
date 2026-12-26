@@ -26,6 +26,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - Classify property applier Runtime failures as `PropertyApplicationException`
   (SER_3524), preserving the original cause. `PayloadMismatchException`
   (SER_3523) remains for proven input incompatibility.
+- Require Contract ^2.16 and Exception ^2.1.10, matching the existing
+  verified runtime lock and its explicit public API tiers.
 
 - Traverse strict JSON with explicit container frames instead of recursive PHP
   calls, preserving the declared depth, decoded values, original number

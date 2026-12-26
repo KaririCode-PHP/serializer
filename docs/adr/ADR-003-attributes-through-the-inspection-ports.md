@@ -91,6 +91,12 @@ carry the attribute asked for; the applier writes values into a copy.
    A set hook's own exception in another family propagates unchanged
    according to the inspection contract. Do not infer a client fault
    from an applier's Runtime message (Specification 4.10.0 §8.4, §29.2).
+   The 4.0.0 candidate requires Contract ^2.16 and Exception ^2.1.10
+   (the existing verified lock). The prior minimum Contract 2.12.0
+   lacked the explicit API classification of the inspection ports, as
+   demonstrated by the PHP 8.5 lowest-dependency CI. The stable tier
+   gate is kept intact; the lower bounds now match the verified graph.
+
 6. kariricode/property-inspector is a `suggest`. The `object`
    parameters of `AttributeSerializer` and the handler are pinned by the
    conformance suite as accepted deviations.
