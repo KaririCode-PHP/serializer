@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Tests\Unit\Core\Encoder;
 
+use KaririCode\Serializer\Core\ActiveArrayReferences;
 use KaririCode\Serializer\Core\FormatContext;
 use KaririCode\Serializer\Core\QueryStringParser;
 use KaririCode\Serializer\Core\ScalarText;
@@ -23,6 +24,7 @@ use PHPUnit\Framework\TestCase;
 // ─────────────────────────────────────────────────────────────────────
 
 #[CoversClass(QueryStringEncoder::class)]
+#[CoversClass(ActiveArrayReferences::class)]
 #[CoversClass(QueryStringParser::class)]
 #[CoversClass(ScalarText::class)]
 final class QueryStringEncoderTest extends TestCase
@@ -255,6 +257,54 @@ final class QueryStringEncoderTest extends TestCase
         self::assertSame('query_string', $encoder->format());
         self::assertSame('a=1', $encoder->encode(['a' => 1], $context));
         self::assertSame(['a' => '1'], $encoder->decode('a=1', $context));
+    }
+
+    #[Test]
+    public function aSharedArrayReferenceIsNotACycle(): void
+    {
+        $shared = ['n' => 1];
+        $data = ['a' => &$shared, 'b' => &$shared];
+        self::assertSame('a%5Bn%5D=1&b%5Bn%5D=1', (new QueryStringEncoder())->encode($data, new FormatContext('query_string')));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function directEncodingRefusesAnActiveReferenceCycle(): void
+    {
+        $data = [];
+        $data['child'] = &$data;
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('reference cycle');
+        (new QueryStringEncoder())->encode($data, new FormatContext('query_string'));
+    }
+
+    #[Test]
+    public function writingSupportsTheEngineDepthLimitWithoutPhpRecursion(): void
+    {
+        $data = ['n' => 'leaf'];
+        for ($level = 1; $level < 512; ++$level) {
+            $data = ['n' => $data];
+        }
+
+        $expected = 'n' . str_repeat('%5Bn%5D', 511) . '=leaf';
+        $engine = self::engine();
+        self::assertSame($expected, $engine->serialize($data, 'query_string')->payload);
+        self::assertSame($data, $engine->deserialize($expected, 'query_string'));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function excessiveWriteDepthIsRefusedBeforeTheEncoder(): void
+    {
+        $data = ['n' => 'leaf'];
+        for ($level = 1; $level <= 512; ++$level) {
+            $data = ['n' => $data];
+        }
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('deeper than the depth limit (512)');
+        self::engine()->serialize($data, 'query_string');
     }
 
     private static function engine(): SerializerEngine

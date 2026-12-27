@@ -14,6 +14,23 @@ Source: [OWASP ASVS 5.0.0](https://github.com/OWASP/ASVS/tree/v5.0.0/5.0/en).
 
 Counts: 30 component PASS, 1 BLOCKED, 222 NOT_APPLICABLE.
 
+## Subsequent maintenance evidence (2026-12-27)
+
+The exact DevKit 1.14.0 migration candidate
+`70908c9df5fa2c125953ad9981cb97529de5f42d` removes the abandoned analyser
+and retains every other locked package version and reference. Its
+independently pinned [G6 run 52026464759](https://github.com/KaririCode-PHP/serializer/actions/runs/52026464759)
+passed all six providers with no findings, both Composer audits complete,
+and 185 fail-closed tests / 481 assertions. The source archive SHA-256 is
+`f78d16a73ae28dd38f74a1bc15bb73efb306c8f81f2e108540494fd93a2c828b`
+and the canonical evidence SHA-256 is
+`0d45d491d0f90983bec125be42ecf9faca3781ce48702a3db5cf310f5d276a56`.
+An independent local recomputation with the admitted 1.14.0 PHAR
+returned the same valid, passing decision. This resolves the identified
+abandoned-package maintenance blocker in that lock, not the need for
+exact-candidate security evidence on subsequent changes. The historical
+dispositions below remain scoped to cc92f09.
+
 ## Applicable controls
 
 | ASVS | Level | Disposition | Evidence and scope |

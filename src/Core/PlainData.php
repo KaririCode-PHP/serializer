@@ -7,7 +7,6 @@ namespace KaririCode\Serializer\Core;
 use BackedEnum;
 use KaririCode\Contract\SerializableData;
 use KaririCode\Serializer\Exception\UnencodableDataException;
-use ReflectionReference;
 use UnitEnum;
 
 // ── Core: PlainData ──────────────────────────────────────────────────
@@ -120,8 +119,7 @@ final class PlainData
         self::assertDepth(format: 'json', path: $path, depth: $depth, level: 1);
         /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, ?string}> $parents */
         $parents = [];
-        /** @var array<string, true> $active */
-        $active = [];
+        $references = new ActiveArrayReferences();
         $keys = array_keys($data);
         $cursor = 0;
 
@@ -132,9 +130,7 @@ final class PlainData
                 }
 
                 [$data, $keys, $cursor, $path, $owner] = array_pop($parents);
-                if ($owner !== null) {
-                    unset($active[$owner]);
-                }
+                $references->release($owner);
 
                 continue;
             }
@@ -147,7 +143,7 @@ final class PlainData
 
             if (is_array($data[$key])) {
                 self::assertDepth(format: 'json', path: $at, depth: $depth, level: count($parents) + 2);
-                $owner = self::claimUtf8Reference(data: $data, key: $key, path: $at, active: $active);
+                $owner = $references->claim(data: $data, key: $key, path: $at, format: 'json');
                 $parents[] = [$data, $keys, $cursor, $path, $owner];
                 $data = $data[$key];
                 $keys = array_keys($data);
@@ -155,27 +151,6 @@ final class PlainData
                 $path = $at;
             }
         }
-    }
-
-    /**
-     * @param array<array-key, mixed> $data
-     * @param array<string, true> $active
-     */
-    private static function claimUtf8Reference(array $data, int|string $key, string $path, array &$active): ?string
-    {
-        $reference = ReflectionReference::fromArrayElement($data, $key);
-        if ($reference === null) {
-            return null;
-        }
-
-        $id = $reference->getId();
-        if (isset($active[$id])) {
-            throw UnencodableDataException::referenceCycle(format: 'json', path: $path);
-        }
-
-        $active[$id] = true;
-
-        return $id;
     }
 
     private static function invalidText(mixed $value): bool

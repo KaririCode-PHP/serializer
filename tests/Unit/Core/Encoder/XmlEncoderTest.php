@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Tests\Unit\Core\Encoder;
 
+use KaririCode\Serializer\Core\ActiveArrayReferences;
 use KaririCode\Serializer\Core\FormatContext;
 use KaririCode\Serializer\Core\ScalarText;
 use KaririCode\Serializer\Core\SerializerEngine;
@@ -24,6 +25,7 @@ use PHPUnit\Framework\TestCase;
 // ─────────────────────────────────────────────────────────────────────
 
 #[CoversClass(XmlEncoder::class)]
+#[CoversClass(ActiveArrayReferences::class)]
 #[CoversClass(XmlBuilder::class)]
 #[CoversClass(XmlTree::class)]
 #[CoversClass(ScalarText::class)]
@@ -275,6 +277,54 @@ final class XmlEncoderTest extends TestCase
         self::assertSame('xml', $encoder->format());
         self::assertSame(self::DECLARATION . "<root><a>1</a></root>\n", $encoder->encode(['a' => 1], $context));
         self::assertSame(['a' => '1'], $encoder->decode('<root><a>1</a></root>', $context));
+    }
+
+    #[Test]
+    public function aSharedArrayReferenceIsNotACycle(): void
+    {
+        $shared = ['n' => 1];
+        $data = ['a' => &$shared, 'b' => &$shared];
+        self::assertSame(self::DECLARATION . "<root><a><n>1</n></a><b><n>1</n></b></root>\n", (new XmlEncoder())->encode($data, new FormatContext('xml')));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function directEncodingRefusesAnActiveReferenceCycle(): void
+    {
+        $data = [];
+        $data['child'] = &$data;
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('reference cycle');
+        (new XmlEncoder())->encode($data, new FormatContext('xml'));
+    }
+
+    #[Test]
+    public function writingSupportsTheEngineDepthLimitWithoutPhpRecursion(): void
+    {
+        $data = ['n' => 'leaf'];
+        for ($level = 1; $level < 512; ++$level) {
+            $data = ['n' => $data];
+        }
+
+        self::assertSame(
+            self::DECLARATION . '<root>' . str_repeat('<n>', 512) . 'leaf' . str_repeat('</n>', 512) . '</root>' . "\n",
+            self::engine()->serialize($data, 'xml')->payload,
+        );
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function excessiveWriteDepthIsRefusedBeforeTheEncoder(): void
+    {
+        $data = ['n' => 'leaf'];
+        for ($level = 1; $level <= 512; ++$level) {
+            $data = ['n' => $data];
+        }
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('deeper than the depth limit (512)');
+        self::engine()->serialize($data, 'xml');
     }
 
     private static function utf16(string $xml): string

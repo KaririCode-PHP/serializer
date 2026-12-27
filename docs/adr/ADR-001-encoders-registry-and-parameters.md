@@ -41,8 +41,10 @@ need changes to the engine. The details made it hard to rely on:
 2. `Contract\EncoderRegistry` keeps one encoder per name.
    `InMemoryEncoderRegistry::withDefaults()` registers `json`, `xml`,
    `csv` and `query_string`; registering a name twice or an empty name,
-   and resolving an unknown one, throw `InvalidFormatException` (SER_3501
-   to SER_3503).
+   and resolving an unknown one, originally threw `InvalidFormatException`
+   (SER_3501 to SER_3503). ADR-012 assigns one concrete exception per code
+   for 4.0.0: `DuplicateFormatException`, `UnknownFormatException` and
+   `InvalidFormatNameException`.
 3. `Contract\SerializationContext` exposes `$format` and `$parameters`
    and reads parameters with `stringParameter()`, `boolParameter()` and
    `intParameter()` with an optional range; a value of the wrong type or

@@ -25,7 +25,7 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  * root that is not an object or an array; with 'strict' it also refuses
  * an object that repeats a name and a number that PHP would change, and
  * reads the rest as it does without it. A string or key that is not
- * UTF-8 is refused with its path.
+ * UTF-8 is refused with its path under the default writing flags.
  *
  * Preconditions: 'flags' (int) replaces the default flags of the
  * direction (JSON_THROW_ON_ERROR is always added; on writing,

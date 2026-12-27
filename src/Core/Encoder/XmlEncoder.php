@@ -32,7 +32,8 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
  * Thread-safety: stateless; around each read, libxml's internal-errors
  * setting is saved and restored and its error buffer cleared.
  *
- * Side effects: none.
+ * Side effects: reading temporarily changes the libxml internal-errors
+ * setting and clears its error buffer; the setting is restored.
  *
  * Example:
  *

@@ -31,8 +31,9 @@ use UnitEnum;
  * array holds for them into a copy of the target through a
  * PropertyChangeApplier, so readonly DTOs work and the target's other
  * values stay as they are, and deserialize() reads a payload and hydrates
- * (kariricode/property-inspector 3 implements both ports). Only declared properties are read or written, so a payload
- * cannot set a property nobody opted in (mass assignment); groups narrow
+ * (kariricode/property-inspector ^4.0 is the suggested implementation).
+ * Only declared properties are read or written, so a payload cannot set
+ * a property nobody opted in (mass assignment); groups narrow
  * that further per call.
  *
  * Preconditions: the object's class declares at least one #[Serialize]

@@ -48,6 +48,22 @@ mutable static state and fail-open behavior. In addition:
 | Arrays as domain return types | Serialized and parsed plain data are the format boundary. Semantic results and observations use typed immutable objects; the library does not return domain aggregate state. |
 | God object inferred from line count | Responsibilities are separated among encoders, grammar readers, plain-data conversion, attributed-object traversal, property inspection/application ports and registry. Formal per-method budgets pass; line count alone is not a conformance metric. |
 
+## Subsequent independent engineering review (2026-12-27)
+
+The exact `70908c9` candidate ordinary CI and owner G6 pilot both passed.
+The new admitted toolchain retains the 1.3.0 cognitive-complexity
+reference and removes the abandoned package; the historical toolchain
+maintenance finding no longer applies to its lock.
+
+An independent code inspection found stale registry exception,
+property-inspector compatibility and XML parser descriptions and
+reproduced legal-depth XML and query-string writes raising Xdebug's
+raw nesting Error. The bounded-stack corrections and targeted regression
+tests are included in this candidate; any subsequent revision still needs
+its own evidence. Automated documentation tools complement, but do not
+replace, a maintainer content review. This is independent engineering
+evidence, not an assertion of human G2 or G3 acceptance.
+
 ## Independent review still required
 
 G2: C1–C5 marker tests and documentation tools verify structural

@@ -12,7 +12,16 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   extension (Specification 4.10.1, E-099). Remove the abandoned analyser
   without changing other locked packages, analysis paths or quality budgets.
 
+### Fixed
+
+- Write nested XML and query strings without consuming a PHP call frame
+  for each container; preserve order, diagnostics and the engine depth
+  boundary under Xdebug.
+
 ### Security
+
+- Reject active array-reference cycles in the XML and query-string
+  write traversals, allowing a completed reference to be used by a sibling.
 
 - Bound UTF-8 error diagnostics, including direct public calls and failed
   JSON encoding of circular arrays, without changing the successful encode
