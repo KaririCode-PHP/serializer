@@ -54,57 +54,79 @@ final class CanonicalJson
      */
     public static function of(JsonObject|array|string|int|float|bool|null $value, int $depth = 512): string
     {
+        if (!is_array($value) && !$value instanceof JsonObject) {
+            return self::scalar($value, '');
+        }
+
+        return self::drain(depth: $depth, frame: self::frame(value: $value, depth: $depth, path: '', ancestors: 0));
+    }
+
+    /**
+     * Keep the active container in locals. Only a descent suspends its
+     * frame, and a closing container restores its parent. The saved ancestor
+     * count still defines the depth checked by frame().
+     *
+     * @param array{array<array-key, mixed>, list<array-key>, int, string, bool, string} $frame
+     */
+    private static function drain(int $depth, array $frame): string
+    {
+        [$members, $names, $cursor, $path, $object, $written] = $frame;
         /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, bool}> $frames */
         $frames = [];
-        $written = self::append(value: $value, depth: $depth, path: '', frames: $frames);
-
-        // Visit one child at a time in canonical order. Unfinished containers
-        // retain the original path and next key without recursive call frames.
-        while ($frames !== []) {
-            [$members, $names, $cursor, $path, $object] = array_pop($frames);
+        while (true) {
             if ($cursor === count($names)) {
                 $written .= $object ? '}' : ']';
+                if ($frames === []) {
+                    break;
+                }
+                [$members, $names, $cursor, $path, $object] = array_pop($frames);
                 continue;
             }
 
-            $name = $names[$cursor];
-            $frames[] = [$members, $names, $cursor + 1, $path, $object];
+            $name = $names[$cursor++];
             $at = PlainData::join($path, $name);
-            if ($cursor !== 0) {
+            if ($cursor !== 1) {
                 $written .= ',';
             }
             if ($object) {
                 $written .= self::text((string) $name, $at) . ':';
             }
-
-            $written .= self::append(value: $members[$name], depth: $depth, path: $at, frames: $frames);
+            /** @var mixed $child Psalm reports MixedAssignment for mixed values even when narrowed next (E-077). */
+            $child = $members[$name];
+            switch (true) {
+                case is_array($child):
+                case $child instanceof JsonObject:
+                    $frames[] = [$members, $names, $cursor, $path, $object];
+                    [$members, $names, $cursor, $path, $object, $opening] = self::frame(value: $child, depth: $depth, path: $at, ancestors: count($frames));
+                    $written .= $opening;
+                    break;
+                default:
+                    $written .= self::scalar($child, $at);
+            }
         }
 
         return $written;
     }
 
     /**
-     * @param list<array{array<array-key, mixed>, list<array-key>, int, string, bool}> $frames
+     * @param JsonObject|array<array-key, mixed> $value
+     * @return array{array<array-key, mixed>, list<array-key>, int, string, bool, string}
      */
-    private static function append(mixed $value, int $depth, string $path, array &$frames): string
+    private static function frame(JsonObject|array $value, int $depth, string $path, int $ancestors): array
     {
         if ($value instanceof JsonObject) {
             $members = $value->members;
             $object = true;
-        } elseif (is_array($value)) {
+        } else {
             $members = $value;
             $object = !array_is_list($value);
-        } else {
-            return self::scalar($value, $path);
         }
 
-        if (count($frames) >= $depth) {
+        if ($ancestors >= $depth) {
             throw UnencodableDataException::nestsTooDeep(format: self::FORMAT, path: $path, depth: $depth);
         }
 
-        $frames[] = [$members, $object ? self::sortedNames($members) : array_keys($members), 0, $path, $object];
-
-        return $object ? '{' : '[';
+        return [$members, $object ? self::sortedNames($members) : array_keys($members), 0, $path, $object, $object ? '{' : '['];
     }
 
     private static function scalar(mixed $value, string $path): string
