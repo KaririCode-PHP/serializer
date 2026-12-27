@@ -42,6 +42,7 @@ kariricode/contract container ─► SerializerServiceProvider: registry, engine
 | [SPEC-001](spec/SPEC-001-serialization-engine.md) | The engine: registry, context, plain data, results, events, attributes, integrations |
 | [SPEC-002](spec/SPEC-002-format-reference.md) | The four formats; strict JSON and canonical text |
 | [ASVS-V5-L2-DISPOSITION](quality/ASVS-V5-L2-DISPOSITION.md) | Component-level ASVS 5.0 L2 evidence and open requirements |
+| [Strict JSON reader performance study](quality/STRICT-JSON-READER-PERFORMANCE-STUDY.md) | Candidate-only measured consumer instruction regression and correction |
 | [QD-V4103-COMPLIANCE](quality/QD-V4103-COMPLIANCE.md) | 4.0.0 measured candidate and release evidence against Specification 4.10.3 |
 | [QD-V4100-COMPLIANCE](quality/QD-V4100-COMPLIANCE.md) | Earlier candidate evidence and intermediate dispositions against Specification 4.10.0 |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 3.3.0 against Specification 4.8.1 |
