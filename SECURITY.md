@@ -2,7 +2,9 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification V4.3.3 §20–§24 and §32.
+Specification 4.10.3 §20–§24 and §32. The current
+[quality record](docs/quality/QD-V4103-COMPLIANCE.md) separates measured
+candidate evidence, maintainer review and final release verification.
 
 ## Policy boundaries
 
@@ -52,16 +54,43 @@ application data ─► PlainData (plain or refused) ─► encoder ─► paylo
 
 | Threat | Control in this package | Residual risk | ASVS 5.0 |
 |---|---|---|---|
-| XML external entities and entity expansion | Any document type declaration is refused, before parsing and after; libxml runs with LIBXML_NONET and never with LIBXML_NOENT or LIBXML_DTDLOAD | libxml itself parses the payload: keep it patched | V1.5.1 |
+| XML external entities and entity expansion | Any document type declaration is refused, before parsing and after; libxml runs with `LIBXML_NONET` and, when available (PHP 8.4+ with libxml 2.13+), `LIBXML_NO_XXE`; it never enables `LIBXML_NOENT`, `LIBXML_DTDLOAD` or `LIBXML_DTDVALID` | libxml itself parses the payload: keep it patched | V1.5.1 |
 | Objects built from untrusted payloads | Decoders return arrays and scalars only (no `unserialize()`, JSON objects as arrays); DTOs are copies of a target the application built, with only its declared properties set | A custom encoder must keep to arrays | V1.5.2 |
 | Mass assignment | Only `#[Serialize]` properties are read or written; groups narrow what a payload may set per call; values must fit their property's type without coercion | A declared property is settable: declare only what clients may send, per group | V15.3.3 |
 | Values changed in conversion | Plain data or a refusal: objects, INF, NAN and cycles are refused; floats keep every digit; false, null and empty arrays are written or refused, never dropped; big JSON integers stay strings; CSV records must match the header | XML, CSV and query strings read strings only: convert and validate before use | V2.2.1 |
 | One JSON text read as two values, by this package and by another program | `StrictJsonReader`, and the `json` format with `strict`, refuse an object that repeats a name, compared after its escapes, and a number PHP would change | `strict` is off by default, because it refuses what 3.x reads: turn it on where another program reads the same text | V1.5.3 |
+| Loss of original numeric evidence or unbounded observation work | The opt-in `StrictJsonReader::readObserved()` (ADR-011) preserves the exact numeric lexemes and typed paths in source order; requires positive `maxInputBytes` and `maxObservationWork`; enforces the configured nesting depth; returns no partial result after rejection | Set limits for the application and validate domain-specific numeric bounds against the observations before using converted values; continue to bound the transport | V1.5.3, V2.2.1 |
 | A digest or a signature that fits another request | `CanonicalJson` writes one text per JSON value (RFC 8785): `{}` and `[]` differ, and an integer that a double does not keep is refused, not rounded | It covers what the caller passes: include everything that tells two requests apart, such as the tenant and the operation | — |
 | Malformed or oversized payloads | Strict grammars (RFC 8259, XML 1.0, RFC 4180); nesting bounded by `depth` (512) for JSON and query strings, libxml's own limit for XML; query names are not truncated at `max_input_vars` | The size of a payload is bounded by the transport: bound request bodies and uploads | — |
 | Formula injection in CSV | Fields are quoted and enclosures doubled per RFC 4180 §2.6–§2.7; `escape_formulas` prefixes ' to string fields that start with =, +, -, @, tab, CR or NUL | Off by default, because it changes data: turn it on for files people open in spreadsheets | V1.2.10 |
 | Values leaking through logs | Exception messages name formats, parameters, paths of keys and types, never values or payload text, quoted through kariricode/exception (control characters neutralized); `SerializationStartedEvent` carries no data | `SerializationCompletedEvent` holds data and payload by design: log `payloadSize()`, not the result | V16.2.5 |
 | Shared state between requests | Encoders, contexts, results and the engine are immutable; DTOs are hydrated into copies; libxml's internal-errors setting is restored and its buffer cleared around each read; no static state | A registry is mutable until shared: register at boot | V15.4 |
+
+## Availability boundary
+
+- Bound untrusted request bodies and uploads before parsing, irrespective
+  of format. In addition to bytes, bound the number and size of records,
+  fields, and keys appropriate to CSV and query-string workloads.
+- JSON reading, canonicalization, and query-name nesting use configured
+  depth limits. UTF-8 error diagnostics enforce the same depth limit and
+  refuse active array reference cycles, even on direct invocation.
+  JSON canonicalization also sorts object names and encodes each
+  value; bound input size and member count before canonicalizing.
+- Opt-in numeric observation has explicit positive input-byte and work
+  budgets; these do not replace application transport limits.
+- XML relies on native libxml parser limits as well as refusing document
+  types; the application still owns input bytes and concurrency.
+- Attribute serialization traverses annotated object graphs, refusing cycles
+  and nesting beyond the selected depth. Hydration accepts finite maps and
+  application-constructed targets; it rejects repeated active pairs of
+  payload references and target identities. The caller owns domain-specific
+  size and work bounds, including custom inspectors, encoders, and appliers.
+- Bound execution time and simultaneous requests at the application or
+  worker boundary. A library input limit does not establish availability of
+  the surrounding deployment, and timeout handling belongs to that boundary.
+
+A standalone encoded value is not universally sanitized. Apply the validation
+and context-specific output encoding appropriate to the eventual interpreter.
 
 ## ASVS 5.0
 
@@ -73,15 +102,45 @@ Level 2 is the target. The controls above map to these tests:
 | Declared properties only, typed | `AttributeSerializerTest` (`aPayloadIsWrittenIntoACopyOfTheTarget`, `groupsLimitWhatAPayloadMaySet`, `aValueThatDoesNotFitItsPropertyThrows`), `PropertyTypeTest` |
 | Plain data or a refusal | `SerializerEngineTest::whatIsNotPlainDataIsRefusedWithItsPath`, the `unencodable` cases of each encoder suite |
 | Strict reading | the `malformed` cases of each encoder suite; `CsvEncoderTest`, `QueryStringEncoderTest` depth cases |
-| Strict JSON | `StrictJsonReaderTest`, `JsonEncoderTest::strictReadingRefusesWhatPhpWouldChange` |
+| Strict JSON | `StrictJsonReaderTest`, `DeepStrictJsonReaderTest`, `JsonEncoderTest::strictReadingRefusesWhatPhpWouldChange` |
+| Bounded numeric observation | `ObservedJsonTest`, `DeepStrictJsonReaderTest::boundedObservationFailsAfterADeepSuccessfulNumberWhenSiblingExceedsWork` |
+| Fail-closed execution | `kcode test --group=fail-closed`: explicit rejection, denied property assignment, and failed-operation isolation cases (§24.2) |
 | One text per JSON value | `CanonicalJsonTest`, `CanonicalNumberTest`, `CanonicalDigestTest` |
 | Formula escaping | `CsvEncoderTest` (`formulas escaped`), `ApiRoundTripTest::anExportIsWrittenForSpreadsheetsAndReadBack` |
 | Messages without values | `ExceptionsTest` |
+| Native external entity isolation (§23.8) | `XmlEncoderTest::parserOptionsDisableExternalEntitiesWhereLibxmlSupportsIt`; the pinned modern-libxml CI lane independently requires the native flag |
 | libxml state restored | `XmlEncoderTest::libxmlErrorStateIsRestoredAfterARead`, `errorsAlreadyInLibxmlsBufferNeitherConfuseNorSurviveARead` |
 | No static state | the conformance rule on static properties and variables |
 | No secrets committed | `kcode secret:scan` and its self-test |
 
 ## Supply Chain
+
+### Internal dependency remediation
+
+The maintainer approved the following internal policy on 2026-12-26.
+It covers runtime and locked engineering dependencies, including
+transitive dependencies and the tools used to produce release evidence.
+
+| Risk | Maximum remediation target |
+|---|---:|
+| Critical or actively exploited | Mitigate within 24 hours |
+| High | 7 calendar days |
+| Medium | 30 calendar days |
+| Low | 90 calendar days |
+
+Start the clock at identification of an applicable vulnerability. Record the
+advisory, severity, applicability, affected locked versions, detection date,
+owner, mitigation and remediation evidence. Where a fix is unavailable,
+document the blocking condition and temporary mitigation; unresolved risk is
+not a passing admission control. Review available dependency updates and
+advisories at least every 30 days and before release. Record the review date,
+lock digests, audit results and planned updates; a clean point-in-time audit
+does not establish compliance with historical deadlines.
+
+These are internal engineering targets, not a public service-level promise.
+They do not supersede Specification §24 or authorize release with a failed
+security gate. This policy implements the documentation requirement of
+ASVS 5.0 V15.1.1; V15.2.1 requires separate evidence against these dates.
 
 - Runtime dependencies are `kariricode/contract` and
   `kariricode/exception`, plus the dom, libxml and mbstring extensions;
@@ -97,7 +156,7 @@ Level 2 is the target. The controls above map to these tests:
 - The toolchain is pinned in `devkit.php`; CI installs kcode with a
   verified checksum, pins every action by its full commit SHA and runs
   the dependency review on pull requests.
-- Release tags are created by the maintainer (Spec V4.3.3 §32).
+- Release tags are created and signed by the maintainer (Specification 4.10.3 §32.2).
 
 ## Hardening checklist for applications
 
@@ -107,11 +166,17 @@ Level 2 is the target. The controls above map to these tests:
 - Turn on `escape_formulas` for CSV that people open in spreadsheets.
 - Set `strict` for JSON that another program also reads, and take digests
   and signatures of `CanonicalJson::of()`, not of the text received.
+- Set positive input-byte and observation-work limits when using
+  `StrictJsonReader::readObserved()`, and check domain numeric bounds
+  against original lexemes rather than a rounded floating-point value.
 - Register custom encoders at boot, then share the engine; refuse
   document types in any XML encoder you add.
 - Redact `SerializationCompletedEvent::$result` before writing it to
   logs.
-- Treat `InvalidFormatException` and `InvalidAttributeException` as bugs
+- Treat the configuration-family registry and parameter exceptions and
+  `InvalidAttributeException` as bugs
   in the setup, `MalformedPayloadException` as a 400 and
   `UnencodableDataException` and `PayloadMismatchException` as data that
-  breaks a rule.
+  breaks a rule. Treat `PropertyApplicationException` (SER_3524) as a
+  Runtime failure, not a client error. Preserve its cause for protected
+  diagnostics; never expose the dependency exception to the client.

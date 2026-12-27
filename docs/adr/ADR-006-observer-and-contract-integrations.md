@@ -57,6 +57,21 @@ kariricode/contract 2.12 has `Processor\Processor`,
    and `PropertyChangeApplier`) as singletons; a binding of the wrong
    type throws `ConfigurationException` (SER_3540).
 
+## 4.0.0 snapshot refinement
+
+The maintainer approved detached normalized result data on 2026-12-27.
+Serialization retains the values given to the encoder, not a mutable
+alias to caller input. A started observer may modify its own source
+objects or variables without changing this snapshot; the completion
+observer receives the same immutable result object returned by the
+engine. Direct result construction applies the existing writing
+normalization. A validated PlainDataSnapshot is a typed transfer of that
+already checked array, so normal serialization traverses the input
+once. Deserialization keeps the existing return value, with a separate
+detached completion snapshot only when an observer is registered. A
+legacy non-strict JSON number that decoded to INF remains INF in that
+read snapshot; strict JSON still rejects it.
+
 ## Consequences
 
 ### Positive

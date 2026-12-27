@@ -14,7 +14,7 @@ use Throwable;
 /**
  * Lets a caller catch whatever this package throws with one type, while
  * each concrete exception also belongs to one kariricode/contract family
- * (Configuration, Protocol or Validation) through its kariricode/exception
+ * (Configuration, Protocol, Runtime or Validation) through its kariricode/exception
  * base.
  *
  * Preconditions: none.
@@ -25,11 +25,17 @@ use Throwable;
  *
  * Example:
  *
- *     try {
- *         $engine->deserialize($body, 'json');
- *     } catch (SerializerException $e) {
- *         $code = $e->errorCode; // a SerializerCode case
- *     }
+ * ```php
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * use KaririCode\Serializer\Exception\SerializerException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * try {
+ *     (new SerializerEngine())->deserialize('{}', 'unknown');
+ *     throw new LogicException('Expected rejection');
+ * } catch (SerializerException $exception) {
+ *     assert($exception->errorCode === SerializerCode::UnknownFormat);
+ * }
+ * ```
  *
  * References: ADR-004.
  *

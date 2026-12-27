@@ -10,7 +10,9 @@ use KaririCode\Serializer\Core\Encoder\CsvEncoder;
 use KaririCode\Serializer\Core\Encoder\JsonEncoder;
 use KaririCode\Serializer\Core\Encoder\QueryStringEncoder;
 use KaririCode\Serializer\Core\Encoder\XmlEncoder;
-use KaririCode\Serializer\Exception\InvalidFormatException;
+use KaririCode\Serializer\Exception\DuplicateFormatException;
+use KaririCode\Serializer\Exception\InvalidFormatNameException;
+use KaririCode\Serializer\Exception\UnknownFormatException;
 
 // ── Core: InMemoryEncoderRegistry ────────────────────────────────────
 // The EncoderRegistry the engine uses unless given another.
@@ -30,8 +32,12 @@ use KaririCode\Serializer\Exception\InvalidFormatException;
  *
  * Example:
  *
- *     $registry = InMemoryEncoderRegistry::withDefaults();
- *     $registry->register(new NdjsonEncoder());
+ * ```php
+ * use KaririCode\Serializer\Core\InMemoryEncoderRegistry;
+ * $registry = InMemoryEncoderRegistry::withDefaults();
+ * assert($registry->has('json') && !$registry->has('unknown'));
+ * assert($registry->resolve('json')->format() === 'json');
+ * ```
  *
  * References: ADR-001; SPEC-002.
  *
@@ -59,11 +65,11 @@ final class InMemoryEncoderRegistry implements EncoderRegistry
         $format = $encoder->format();
 
         if ($format === '') {
-            throw InvalidFormatException::emptyFormat();
+            throw InvalidFormatNameException::emptyFormat();
         }
 
         if (isset($this->encoders[$format])) {
-            throw InvalidFormatException::duplicateFormat($format);
+            throw DuplicateFormatException::duplicateFormat($format);
         }
 
         $this->encoders[$format] = $encoder;
@@ -72,7 +78,7 @@ final class InMemoryEncoderRegistry implements EncoderRegistry
     #[\Override]
     public function resolve(string $format): Encoder
     {
-        return $this->encoders[$format] ?? throw InvalidFormatException::unknownFormat($format);
+        return $this->encoders[$format] ?? throw UnknownFormatException::unknownFormat($format);
     }
 
     #[\Override]

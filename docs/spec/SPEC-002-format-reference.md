@@ -33,11 +33,13 @@ Format `json`, RFC 8259.
 | Writing | Reading |
 |---|---|
 | maps as objects, lists as arrays, `[]` for an empty array | objects as maps, arrays as lists; integers past PHP's range as strings |
-| a string or key that is not UTF-8: refused with its path | a root that is not an object or an array: malformed |
+| a string or key that is not UTF-8: refused with its path by the default writing flags | a root that is not an object or an array: malformed |
 | | a syntax error or nesting past `depth`: malformed; PHP's reason ("Syntax error", "Maximum stack depth exceeded") is in the previous exception, a `JsonException` |
 
 Repeated keys keep the last value unless `strict` is set; `{}` and `[]` both
-read as `[]`.
+read as `[]`. Explicit native flag overrides can change the default
+encoding semantics; strict reading validates the original input before
+applying the native decoding flags.
 
 ## 2. XML
 
@@ -76,8 +78,12 @@ is text.
 | not well-formed (mismatched tags, undefined entities, two roots, text only) | "it is not well-formed (line N)" |
 | empty | "it is empty" |
 
-libxml parses with LIBXML_NONET only; its internal-errors setting is
-restored and its error buffer cleared around each read.
+libxml parses with LIBXML_NONET and, when available, LIBXML_NO_XXE;
+DTD-loading and entity-substitution options remain disabled. Its
+internal-errors setting is restored and its error buffer cleared around
+each read. XML writing and query-string writing use unfinished-container
+stacks rather than PHP recursion, retaining the engine's depth limit and
+refusing active array reference cycles in direct encoder calls.
 
 ## 3. CSV
 

@@ -29,11 +29,16 @@ use KaririCode\Serializer\Exception\InvalidAttributeException;
  *
  * Example:
  *
- *     #[Serialize]
- *     public string $name;
- *
+ * ```php
+ * use KaririCode\Serializer\Attribute\Serialize;
+ * final class CustomerExample {
  *     #[Serialize(name: 'e-mail', groups: ['admin'])]
- *     public string $email;
+ *     public string $email = 'ana@example.test';
+ * }
+ * $attribute = (new ReflectionProperty(CustomerExample::class, 'email'))
+ *     ->getAttributes(Serialize::class)[0]->newInstance();
+ * assert($attribute->name === 'e-mail' && $attribute->groups === ['admin']);
+ * ```
  *
  * References: ADR-003; SPEC-001 §7.
  *

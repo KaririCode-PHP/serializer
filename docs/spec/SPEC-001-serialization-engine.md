@@ -1,7 +1,7 @@
-# SPEC-001: KaririCode\Serializer 2.0 — The Engine
+# SPEC-001: KaririCode\Serializer 4.0 — The Engine
 
-- **Version:** 2.0.0
-- **Standards:** KaririCode Specification V4.3.3; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
+- **Version:** 4.0.0 candidate
+- **Standards:** KaririCode Specification 4.10.0 target; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2 target; admission pending
 - **Error code block:** SER 3500–3599 (ADR-004)
 
 ## 1. Purpose
@@ -27,7 +27,7 @@ src/
 │   ├── Encoder/    JsonEncoder, XmlEncoder, CsvEncoder, QueryStringEncoder
 │   └── Result/     SerializationResult
 ├── Event/          SerializationStartedEvent, SerializationCompletedEvent, Operation
-├── Exception/      SerializerCode, the marker SerializerException and seven final exceptions
+├── Exception/      SerializerCode, the marker SerializerException and ten final exceptions
 ├── Integration/    SerializationProcessor (Processor and Serializer), DeserializationProcessor (Processor)
 ├── Provider/       SerializerServiceProvider (kariricode/contract ServiceProvider)
 └── ValueObject/    JsonObject
@@ -35,19 +35,20 @@ src/
 
 ```
 serialize(data, format, parameters)
-  ├── format ??= configuration->defaultFormat; encoder = registry->resolve(format)   (InvalidFormatException)
+  ├── format ??= configuration->defaultFormat; encoder = registry->resolve(format)   (UnknownFormatException)
   ├── context = FormatContext(format, [pretty from configuration] + parameters)
-  ├── plain = PlainData::of(data, format, depth)                                    (UnencodableDataException)
+  ├── snapshot = PlainDataSnapshot::writing(data, format, depth)                     (UnencodableDataException)
   ├── SerializationStartedEvent(format, Operation::Serialize) ─► observer
-  ├── payload = encoder->encode(plain, context)                                     (UnencodableDataException)
-  ├── SerializationResult(data, payload, format)
+  ├── payload = encoder->encode(snapshot.data, context)                              (UnencodableDataException)
+  ├── SerializationResult(snapshot, payload, format)
   └── SerializationCompletedEvent(result, Operation::Serialize, durationMs) ─► observer
 
 deserialize(payload, format, parameters)
   ├── encoder = registry->resolve(format ?? defaultFormat)
   ├── SerializationStartedEvent(format, Operation::Deserialize) ─► observer
   ├── data = encoder->decode(payload, FormatContext(format, parameters))             (MalformedPayloadException)
-  └── SerializationCompletedEvent(SerializationResult(data, payload, format), Operation::Deserialize, durationMs) ─► observer
+  └── if observer exists: snapshot = PlainDataSnapshot::decoded(data, format, depth)
+      SerializationCompletedEvent(SerializationResult(snapshot, payload, format), Operation::Deserialize, durationMs) ─► observer
 ```
 
 ## 3. Encoders and Plain Data
@@ -85,6 +86,18 @@ the root array being level 1 and a `SerializableData` object a level of
 its own. Paths join keys with dots (`items.0.price`); the root is "the
 root".
 
+The UTF-8 diagnostic traversal, `PlainData::firstInvalidUtf8()`, follows
+the same array depth rule (default 512), including direct calls. It refuses
+an active array reference cycle before descending again; references reused
+in separate completed branches are allowed. JSON error diagnostics use the
+configured encoder depth. The native JSON error code selects the diagnostic:
+only a UTF-8 failure invokes the UTF-8 walk. Recursion and depth failures are
+refused at the root when the native codec supplies no path; other native
+encoding failures retain their original cause and a fixed diagnostic. An
+invalid string or key still reports the first
+path in traversal order. These controls prevent a failed JSON operation or
+direct diagnostic call from performing an unbounded recursive walk.
+
 ## 4. The Context
 
 `SerializationContext` exposes `$format` and `$parameters`, and reads
@@ -110,16 +123,29 @@ call's parameters over it.
 
 | Mistake | Exception |
 |---|---|
-| a format registered twice | `InvalidFormatException` SER_3501 |
-| resolving a format nobody registered | `InvalidFormatException` SER_3502 |
-| an encoder whose `format()` is empty | `InvalidFormatException` SER_3503 |
+| a format registered twice | `DuplicateFormatException` SER_3501 |
+| resolving a format nobody registered | `UnknownFormatException` SER_3502 |
+| an encoder whose `format()` is empty | `InvalidFormatNameException` SER_3503 |
 
 ## 6. Results, Configuration and Events
 
 `SerializationResult(data, payload, format)`, with `payloadSize()` in
-bytes. `serialize()` returns it with the data as given; the completed
-event of `deserialize()` carries it with the payload read and the array
-returned.
+bytes. The 4.0.0 maintainer-approved snapshot refinement (2026-12-27)
+requires a detached, normalized view rather than the caller's original
+data. `serialize()` normalizes once before the started event, writes
+that snapshot and returns the same result object delivered in its
+completed event. Backed enums and SerializableData maps follow §3.
+Caller-held references and mutable objects cannot change it later.
+
+Direct result construction from an array applies the same writing
+normalization and checks, with an optional explicit depth. A validated
+PlainDataSnapshot may be supplied instead to avoid redundant conversion.
+The completed event of `deserialize()` snapshots the decoded values only
+when an observer exists, preserving the actual returned array and scalar
+semantics, including non-finite numbers produced by legacy non-strict
+JSON decoding. The read snapshot permits at least 512 levels and any
+valid larger configured depth; this does not lower a decoder's own
+bound or change its successful return value.
 
 `SerializerConfiguration(defaultFormat: 'json', prettyPrint: false)`:
 the format of calls that pass none, and `pretty` by default for
@@ -156,7 +182,7 @@ set), `groups` the calls it belongs to (every call when empty).
 | A-1 | Only properties with `#[Serialize]` are read or written. |
 | A-2 | A property with groups is selected when the call asks for none or for one of its groups; a property without groups always is. |
 | A-3 | Two selected properties under one wire name throw `InvalidAttributeException`; so does an object whose class declares no `#[Serialize]`. |
-| A-4 | A value is written only when it fits the property's settable type without coercion (`Core\PropertyType`); a backed enum property takes the value of a case. Otherwise, or when the applier rejects it, `PayloadMismatchException` names the payload path, `Class::$property` and the value's type. |
+| A-4 | A value is written only when it fits the property's settable type without coercion (`Core\PropertyType`); a backed enum property takes the value of a case. Otherwise `PayloadMismatchException` (SER_3523) names the payload path, `Class::$property` and the value's type. An applier Runtime failure after the check throws `PropertyApplicationException` (SER_3524), retaining the cause and naming only the path and property. Other hook exception families propagate unchanged (ADR-003; Specification 4.10.0 §8.4). |
 | A-5 | A nested map is hydrated into the object the target's property holds, when it holds one that declares `#[Serialize]`; lists stay arrays; keys no selected property maps to are ignored. |
 | A-6 | The target and every object passed in are never modified. |
 | A-7 | A reference cycle among nested objects throws `UnencodableDataException`. |
@@ -182,16 +208,23 @@ singletons: `EncoderRegistry` (the four formats), `SerializerEngine`
 
 | Code | Exception | Family |
 |---|---|---|
-| 3501 duplicate format, 3502 unknown format, 3503 unnamed format, 3504 invalid parameter | `InvalidFormatException` | Configuration |
+| 3501 duplicate format | `DuplicateFormatException` | Configuration |
+| 3502 unknown format | `UnknownFormatException` | Configuration |
+| 3503 unnamed format | `InvalidFormatNameException` | Configuration |
+| 3504 invalid parameter | `InvalidFormatException` | Configuration |
 | 3505 | `InvalidAttributeException` | Configuration |
 | 3521 | `UnencodableDataException` | Validation |
 | 3522 | `MalformedPayloadException` | Protocol |
 | 3523 | `PayloadMismatchException` | Validation |
+| 3524 | `PropertyApplicationException` | Runtime |
 | 3540 | `ConfigurationException` | Configuration |
 | 3560 | `UnsupportedInputException` | Validation |
 
-Each named constructor states one rule (ADR-009). `InvalidFormatException`:
-`duplicateFormat`, `unknownFormat`, `emptyFormat`, `parameterNotAString`,
+Each named constructor states one rule (ADR-009, ADR-012). Registry failures
+use `DuplicateFormatException::duplicateFormat()`,
+`UnknownFormatException::unknownFormat()` and
+`InvalidFormatNameException::emptyFormat()`. `InvalidFormatException`:
+`parameterNotAString`,
 `parameterNotABoolean`, `parameterNotAnInteger`, `parameterOutOfRange`,
 `csvCharacterInvalid`, `enclosureSameAsSeparator`, `lineBreakInvalid`,
 `xmlRootNotAName`, `jsonFlagsPartialOutput`. `MalformedPayloadException`:
@@ -201,8 +234,9 @@ Each named constructor states one rule (ADR-009). `InvalidFormatException`:
 `jsonNotParsable`, `jsonRootNotAContainer`, `jsonRepeatsAName`,
 `jsonNumberWouldChange`. `UnencodableDataException`: one per shape a format
 cannot hold, from `queryKeyAmbiguous` to `canonicalIntegerInexact`.
-`invalidParameter()`, `because()` and `cannotHold()`, which take a text, are
-deprecated until 4.0.0. Messages name formats, parameters, paths, positions
+The transitional `invalidParameter()`, `because()` and `cannotHold()`
+are removed in 4.0.0. Each concrete constructor is private and fixes its
+unique code. Messages name formats, parameters, paths, positions
 and types, never values or a parser's own words; a handler reads the typed
 properties (`$format`, `$parameter`, `$path`, `$record`, `$payloadLine`,
 `$offset`, `$givenType`…).

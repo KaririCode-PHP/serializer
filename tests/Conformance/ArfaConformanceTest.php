@@ -40,7 +40,7 @@ final class ArfaConformanceTest extends TestCase
     private const array FAMILIES = [Validation::class, NotFound::class, Configuration::class, Protocol::class, ContainerFailure::class, Runtime::class];
 
     /** The concrete exceptions of the package, each built by named constructors only. */
-    private const array EXCEPTIONS = ['ConfigurationException', 'InvalidAttributeException', 'InvalidFormatException', 'MalformedPayloadException', 'PayloadMismatchException', 'UnencodableDataException', 'UnsupportedInputException'];
+    private const array EXCEPTIONS = ['ConfigurationException', 'DuplicateFormatException', 'InvalidAttributeException', 'InvalidFormatException', 'InvalidFormatNameException', 'MalformedPayloadException', 'PayloadMismatchException', 'PropertyApplicationException', 'UnencodableDataException', 'UnknownFormatException', 'UnsupportedInputException'];
 
     /**
      * Accepted deviation: the objects kariricode/contract's Inspection
@@ -89,6 +89,7 @@ final class ArfaConformanceTest extends TestCase
         'Event/SerializationCompletedEvent.php', 'Event/SerializationStartedEvent.php',
         'Core/Result/SerializationResult.php',
         'ValueObject/JsonObject.php',
+        'ValueObject/PlainDataSnapshot.php',
     ];
 
     /** Where each kariricode/contract and kariricode/exception namespace may be imported (§31). */
@@ -147,6 +148,109 @@ final class ArfaConformanceTest extends TestCase
     // ── Types ────────────────────────────────────────────────────────────
 
     #[Test]
+    public function eachPublishedTypeDeclaresExactlyOneCompatibilityTier(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            self::assertCount(1, self::compatibilityTiers(self::reflect($relative)), $relative);
+        }
+    }
+
+    #[Test]
+    public function stableTypesExposeOnlyStableOrNativeTypes(): void
+    {
+        foreach (self::sourceFiles() as $relative => $code) {
+            $type = self::reflect($relative);
+
+            if (self::compatibilityTiers($type) !== ['api']) {
+                continue;
+            }
+
+            self::assertStableParents($type);
+            self::assertStableSignatures($type);
+        }
+    }
+
+    /** @param ReflectionClass<object> $type
+     * @return list<string>
+     */
+    private static function compatibilityTiers(ReflectionClass $type): array
+    {
+        preg_match_all('/^\s*\*\s*@(api|internal|experimental)\s*$/m', (string) $type->getDocComment(), $matches);
+
+        return $matches[1];
+    }
+
+    /** @param ReflectionClass<object> $type */
+    private static function assertStableParents(ReflectionClass $type): void
+    {
+        $parents = $type->getInterfaces();
+        $parent = $type->getParentClass();
+
+        if ($parent !== false) {
+            $parents[] = $parent;
+        }
+
+        foreach ($parents as $ancestor) {
+            self::assertStableType($ancestor, $type->getName());
+        }
+    }
+
+    /** @param ReflectionClass<object> $type */
+    private static function assertStableSignatures(ReflectionClass $type): void
+    {
+        foreach ($type->getMethods(\ReflectionMethod::IS_PUBLIC) as $method) {
+            if ($method->getDeclaringClass()->getName() !== $type->getName()) {
+                continue;
+            }
+
+            $slot = $type->getName() . '::' . $method->getName();
+            self::assertStableSignatureType($method->getReturnType(), $slot);
+
+            foreach ($method->getParameters() as $parameter) {
+                self::assertStableSignatureType($parameter->getType(), $slot . '($' . $parameter->getName() . ')');
+            }
+        }
+
+        foreach ($type->getProperties(\ReflectionProperty::IS_PUBLIC) as $property) {
+            if ($property->getDeclaringClass()->getName() === $type->getName()) {
+                self::assertStableSignatureType($property->getType(), $type->getName() . '::$' . $property->getName());
+            }
+        }
+    }
+
+    private static function assertStableSignatureType(?\ReflectionType $type, string $slot): void
+    {
+        if ($type instanceof \ReflectionUnionType || $type instanceof \ReflectionIntersectionType) {
+            foreach ($type->getTypes() as $part) {
+                self::assertStableSignatureType($part, $slot);
+            }
+
+            return;
+        }
+
+        if (!$type instanceof \ReflectionNamedType || $type->isBuiltin()) {
+            return;
+        }
+
+        $name = $type->getName();
+
+        if (in_array($name, ['self', 'static', 'parent'], true)) {
+            return;
+        }
+
+        self::assertTrue(class_exists($name) || interface_exists($name) || enum_exists($name), $slot . ': ' . $name);
+        self::assertStableType(new ReflectionClass($name), $slot);
+    }
+
+    /** @param ReflectionClass<object> $type */
+    private static function assertStableType(ReflectionClass $type, string $slot): void
+    {
+        if (!$type->isInternal()) {
+            self::assertSame(['api'], self::compatibilityTiers($type), $slot . ' exposes ' . $type->getName());
+        }
+    }
+
+    #[Test]
     public function concreteClassesAreFinal(): void
     {
         foreach (self::sourceFiles() as $relative => $code) {
@@ -168,7 +272,7 @@ final class ArfaConformanceTest extends TestCase
             self::assertTrue($type->isFinal() && $type->isReadOnly(), $relative);
         }
 
-        self::assertCount(7, self::VALUE_TYPES);
+        self::assertCount(8, self::VALUE_TYPES);
     }
 
     #[Test]
@@ -386,7 +490,7 @@ final class ArfaConformanceTest extends TestCase
             $codes[$case->value] = $case->name;
         }
 
-        self::assertCount(10, $codes);
+        self::assertCount(11, $codes);
         self::assertSame('SER', SerializerCode::prefix());
         self::assertSame([self::ERROR_CODE_MIN, self::ERROR_CODE_MAX], [SerializerCode::block()->first, SerializerCode::block()->last]);
     }
@@ -439,7 +543,7 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.8.1', 'error-code-range' => 'SER 3500–3599', 'providers' => [\KaririCode\Serializer\Provider\SerializerServiceProvider::class]],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.10.3', 'error-code-range' => 'SER 3500–3599', 'providers' => [\KaririCode\Serializer\Provider\SerializerServiceProvider::class]],
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.3.3 E-044 and gate G4',
         );
@@ -447,7 +551,7 @@ final class ArfaConformanceTest extends TestCase
         // Spec V4.3.3 §31: PHP, the extensions it uses and the integrator
         // packages only; kariricode/property-inspector is a suggestion (ADR-003).
         self::assertSame(
-            ['php' => '^8.4', 'ext-dom' => '*', 'ext-libxml' => '*', 'ext-mbstring' => '*', 'kariricode/contract' => '^2.12', 'kariricode/exception' => '^2.0.3'],
+            ['php' => '^8.4', 'ext-dom' => '*', 'ext-libxml' => '*', 'ext-mbstring' => '*', 'kariricode/contract' => '^2.16', 'kariricode/exception' => '^2.1.10'],
             self::at($composer, 'require'),
         );
         self::assertSame(['kariricode/property-inspector'], array_keys((array) self::at($composer, 'suggest')));
@@ -569,7 +673,8 @@ final class ArfaConformanceTest extends TestCase
     public function documentationFollowsTheCanonicalLayout(): void
     {
         $adrs = self::glob('/docs/adr/ADR-*.md');
-        self::assertCount(11, $adrs);
+        self::assertCount(12, $adrs);
+        self::assertFileExists(dirname(__DIR__, 2) . '/docs/adr/ADR-012-remove-legacy-exception-construction.md');
         self::assertFileExists(dirname(__DIR__, 2) . '/docs/adr/ADR-011-opt-in-exact-json-number-observation.md');
 
         foreach ($adrs as $path) {

@@ -6,6 +6,7 @@ namespace KaririCode\Serializer\Core\Encoder;
 
 use KaririCode\Serializer\Contract\Encoder;
 use KaririCode\Serializer\Contract\SerializationContext;
+use KaririCode\Serializer\Core\ActiveArrayReferences;
 use KaririCode\Serializer\Core\PlainData;
 use KaririCode\Serializer\Core\QueryStringParser;
 use KaririCode\Serializer\Core\ScalarText;
@@ -25,8 +26,9 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  * is a key that is empty or holds a bracket, which would read back as
  * nesting. Every value reads back as a string.
  *
- * Preconditions: 'depth' (512 unless set) bounds the nesting of names on
- * reading.
+ * Preconditions: encoding receives checked plain data; active reference
+ * cycles are refused. 'depth' (512 unless set) bounds the nesting of names
+ * on reading. The engine also enforces that limit before encoding.
  *
  * Thread-safety: stateless.
  *
@@ -34,8 +36,13 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *
  * Example:
  *
- *     $engine->serialize(['q' => 'a b', 'page' => 2, 'tags' => ['x', 'y']], 'query_string')->payload;
- *     // 'q=a%20b&page=2&tags%5B0%5D=x&tags%5B1%5D=y'
+ * ```php
+ * use KaririCode\Serializer\Core\Encoder\QueryStringEncoder;
+ * use KaririCode\Serializer\Core\FormatContext;
+ * $encoder = new QueryStringEncoder();
+ * $context = new FormatContext('query_string');
+ * assert($encoder->encode(['q' => 'a b', 'page' => 2], $context) === 'q=a%20b&page=2');
+ * ```
  *
  * References: RFC 3986 §2.1; WHATWG URL Standard; ADR-008; SPEC-002 §4.
  *
@@ -69,34 +76,51 @@ final readonly class QueryStringEncoder implements Encoder
     private static function pairs(array $data, string $name, string $path, string $format): array
     {
         $pairs = [];
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, string, ?string}> $parents */
+        $parents = [];
+        $references = new ActiveArrayReferences();
+        $keys = array_keys($data);
+        $cursor = 0;
 
-        /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        foreach ($data as $key => $value) {
+        while (true) {
+            if ($cursor === count($keys)) {
+                if ($parents === []) {
+                    return $pairs;
+                }
+
+                [$data, $keys, $cursor, $name, $path, $owner] = array_pop($parents);
+                $references->release($owner);
+                continue;
+            }
+
+            $key = $keys[$cursor++];
             $at = PlainData::join($path, $key);
-
-            if (is_string($key) && ($key === '' || strpbrk($key, '[]') !== false)) {
+            $keyText = (string) $key;
+            if ($keyText === '' || strpbrk($keyText, '[]') !== false) {
                 throw UnencodableDataException::queryKeyAmbiguous(format: $format, path: $at);
             }
 
-            $full = $name === '' ? rawurlencode((string) $key) : $name . '%5B' . rawurlencode((string) $key) . '%5D';
-            array_push($pairs, ...self::pair(name: $full, value: $value, path: $at, format: $format));
+            $encoded = rawurlencode($keyText);
+            $full = $name === '' ? $encoded : $name . '%5B' . $encoded . '%5D';
+            /** @var mixed $value Psalm reports MixedAssignment for narrowed mixed values (E-077) */
+            $value = $data[$key];
+            if (!is_array($value)) {
+                /** @var bool|int|float|string|null $value plain data that is not an array is a scalar or null (E-077) */
+                $pairs[] = $full . '=' . rawurlencode(ScalarText::of($value));
+                continue;
+            }
+
+            if ($value === []) {
+                throw UnencodableDataException::queryEmptyArray(format: $format, path: $at);
+            }
+
+            $owner = $references->claim(data: $data, key: $key, path: $at, format: $format);
+            $parents[] = [$data, $keys, $cursor, $name, $path, $owner];
+            $data = $value;
+            $keys = array_keys($data);
+            $cursor = 0;
+            $name = $full;
+            $path = $at;
         }
-
-        return $pairs;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private static function pair(string $name, mixed $value, string $path, string $format): array
-    {
-        if (!is_array($value)) {
-            /** @var bool|int|float|string|null $value plain data that is not an array is a scalar or null, which the analysers cannot tell from a mixed parameter (E-077) */
-            return [$name . '=' . rawurlencode(ScalarText::of($value))];
-        }
-
-        return $value !== []
-            ? self::pairs(data: $value, name: $name, path: $path, format: $format)
-            : throw UnencodableDataException::queryEmptyArray(format: $format, path: $path);
     }
 }

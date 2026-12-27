@@ -23,9 +23,11 @@ namespace KaririCode\Serializer\Core;
  *
  * Example:
  *
- *     ScalarText::of(false);     // 'false'
- *     ScalarText::of(0.1 + 0.2); // '0.30000000000000004'
- *     ScalarText::of(2.0);       // '2.0'
+ * ```php
+ * use KaririCode\Serializer\Core\ScalarText;
+ * assert(ScalarText::of(false) === 'false');
+ * assert(ScalarText::of(2.0) === '2.0');
+ * ```
  *
  * References: ADR-002; SPEC-002.
  *

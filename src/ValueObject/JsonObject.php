@@ -22,8 +22,12 @@ namespace KaririCode\Serializer\ValueObject;
  *
  * Example:
  *
- *     CanonicalJson::of(['tools' => new JsonObject()]); // {"tools":{}}
- *     CanonicalJson::of(['tools' => []]);               // {"tools":[]}
+ * ```php
+ * use KaririCode\Serializer\Core\CanonicalJson;
+ * use KaririCode\Serializer\ValueObject\JsonObject;
+ * assert(CanonicalJson::of(['tools' => new JsonObject()]) === '{"tools":{}}');
+ * assert(CanonicalJson::of(['tools' => []]) === '{"tools":[]}');
+ * ```
  *
  * References: RFC 8259 §4; ADR-010; SPEC-002 §5.
  *

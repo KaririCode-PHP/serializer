@@ -4,15 +4,18 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Core;
 
+use Generator;
 use KaririCode\Contract\Exception\Runtime;
 use KaririCode\Contract\Inspection\PropertyChangeApplier;
 use KaririCode\Contract\Inspection\PropertyInspector;
 use KaririCode\Serializer\Attribute\Serialize;
 use KaririCode\Serializer\Exception\InvalidAttributeException;
 use KaririCode\Serializer\Exception\PayloadMismatchException;
+use KaririCode\Serializer\Exception\PropertyApplicationException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use KaririCode\Serializer\Core\Result\SerializationResult;
 use ReflectionProperty;
+use ReflectionReference;
 use UnitEnum;
 
 // ── Core: AttributeSerializer ────────────────────────────────────────
@@ -28,14 +31,17 @@ use UnitEnum;
  * array holds for them into a copy of the target through a
  * PropertyChangeApplier, so readonly DTOs work and the target's other
  * values stay as they are, and deserialize() reads a payload and hydrates
- * (kariricode/property-inspector 3 implements both ports). Only declared properties are read or written, so a payload
- * cannot set a property nobody opted in (mass assignment); groups narrow
+ * (kariricode/property-inspector ^4.0 is the suggested implementation).
+ * Only declared properties are read or written, so a payload cannot set
+ * a property nobody opted in (mass assignment); groups narrow
  * that further per call.
  *
  * Preconditions: the object's class declares at least one #[Serialize]
  * property, or InvalidAttributeException is thrown. A value must fit its
  * property without coercion (PropertyType; a backed enum property takes
- * a case's value) or PayloadMismatchException names the payload path; a
+ * a case's value) or PayloadMismatchException names the payload path.
+ * A Runtime failure in the applier raises PropertyApplicationException
+ * with its cause; other hook exception families propagate unchanged. A
  * nested object is filled when the target holds one; payload keys no
  * declared property maps to are ignored. An object to serialize has its
  * declared properties initialized (the inspector refuses others).
@@ -48,9 +54,17 @@ use UnitEnum;
  *
  * Example:
  *
- *     $serializer = new AttributeSerializer(new SerializerEngine(), new ReflectionPropertyInspector(), new ReflectionChangeApplier());
- *     $json = $serializer->serialize($customer, 'json')->payload;
- *     $copy = $serializer->deserialize(payload: $json, target: new CustomerInput(), format: 'json', groups: ['create']);
+ * ```php
+ * use KaririCode\Serializer\Core\AttributeSerializer;
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * use KaririCode\Serializer\Tests\Support\Address;
+ * use KaririCode\Serializer\Tests\Support\ReflectionInspector;
+ * use KaririCode\Serializer\Tests\Support\ReflectionApplier;
+ * // This executable test uses repository fixtures for the inspection ports.
+ * $serializer = new AttributeSerializer(new SerializerEngine(), new ReflectionInspector(), new ReflectionApplier());
+ * $data = $serializer->serialize(new Address(city: 'Crato', zip: '1'), 'json')->data;
+ * assert($data['city'] === 'Crato' && $data['zip_code'] === '1');
+ * ```
  *
  * References: kariricode/property-inspector ADR-006 and ADR-008; OWASP Mass Assignment Cheat Sheet; ADR-003.
  *
@@ -71,7 +85,8 @@ final readonly class AttributeSerializer
     public function serialize(object $object, ?string $format = null, array $groups = [], array $parameters = []): SerializationResult
     {
         $format ??= $this->engine->configuration->defaultFormat;
-        $data = $this->data(object: $object, walk: [$format, $groups, []], path: '')
+        $depth = (new FormatContext($format, $parameters))->intParameter(name: 'depth', default: 512, minimum: 1, maximum: 2_147_483_647);
+        $data = $this->data(object: $object, walk: [$format, $groups], depth: $depth)
             ?? throw InvalidAttributeException::undeclared($object::class);
 
         return $this->engine->serialize(data: $data, format: $format, parameters: $parameters);
@@ -96,7 +111,9 @@ final readonly class AttributeSerializer
     /**
      * Writes the values the data holds for the target's #[Serialize]
      * properties into a copy of the target: the end of a pipeline that
-     * deserialized, sanitized and validated a payload.
+     * deserialized, sanitized and validated a payload. The map must be
+     * finite; a repeated active reference/target pair is refused rather
+     * than traversed indefinitely.
      *
      * @template T of object
      *
@@ -108,7 +125,7 @@ final readonly class AttributeSerializer
      */
     public function hydrate(array $data, object $target, array $groups = []): object
     {
-        return $this->apply(target: $target, data: $data, groups: $groups, path: '')
+        return $this->complete($this->apply(target: $target, data: $data, groups: $groups, path: ''), $groups)
             ?? throw InvalidAttributeException::undeclared($target::class);
     }
 
@@ -124,11 +141,10 @@ final readonly class AttributeSerializer
     }
 
     /**
-     * @param array{string, list<string>, list<int>} $walk the format, the groups, the ids of the objects on the path
-     *
-     * @return array<string, mixed>|null null when the object declares no #[Serialize]
+     * @param array{string, list<string>} $walk format and selected groups
+     * @return array<array-key, mixed>|null null when the object declares no #[Serialize]
      */
-    private function data(object $object, array $walk, string $path): ?array
+    private function data(object $object, array $walk, int $depth): ?array
     {
         $properties = $this->inspect($object, $walk[1]);
 
@@ -136,54 +152,141 @@ final readonly class AttributeSerializer
             return null;
         }
 
-        $walk = [$walk[0], $walk[1], [...$walk[2], spl_object_id($object)]];
-        $data = [];
-
-        /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        foreach ($properties->values() as $name => $value) {
-            $data += [$name => $this->nested(value: $value, walk: $walk, path: PlainData::join($path, $name))];
-        }
-
-        return $data;
+        return $this->collect(data: $properties->values(), walk: $walk, depth: $depth, root: spl_object_id($object));
     }
 
     /**
-     * @param array{string, list<string>, list<int>} $walk
+     * @param array<array-key, mixed> $data
+     * @param array{string, list<string>} $walk
+     * @return array<array-key, mixed>
      */
-    private function nested(mixed $value, array $walk, string $path): mixed
+    private function collect(array $data, array $walk, int $depth, int $root): array
     {
-        if (is_array($value)) {
-            $items = [];
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, array<array-key, mixed>, ?int, array-key}> $parents */
+        $parents = [];
+        $keys = array_keys($data);
+        $cursor = 0;
+        $path = '';
+        $plain = [];
+        /** @var array<int, true> $ids */
+        $ids = [$root => true];
 
-            /** @var mixed $item Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-            foreach ($value as $key => $item) {
-                $items += [$key => $this->nested(value: $item, walk: $walk, path: PlainData::join($path, $key))];
+        while (true) {
+            if ($cursor === count($keys)) {
+                if ($parents === []) {
+                    return $plain;
+                }
+
+                $completed = $plain;
+                [$data, $keys, $cursor, $path, $plain, $owner, $key] = array_pop($parents);
+                if ($owner !== null) {
+                    unset($ids[$owner]);
+                }
+                $plain[$key] = $completed;
+                continue;
             }
 
-            return $items;
+            $key = $keys[$cursor++];
+            /** @var mixed $value Psalm reports MixedAssignment for narrowed mixed values (E-077) */
+            $value = $data[$key];
+            $at = PlainData::join($path, $key);
+            $branch = $this->branch(value: $value, walk: $walk, path: $at, ids: $ids);
+            if ($branch === null) {
+                $plain += [$key => $value];
+                continue;
+            }
+
+            if (count($parents) + 2 > $depth) {
+                throw UnencodableDataException::nestsTooDeep(format: $walk[0], path: $at, depth: $depth);
+            }
+
+            [$child, $owner] = $branch;
+            $parents[] = [$data, $keys, $cursor, $path, $plain, $owner, $key];
+            $data = $child;
+            $keys = array_keys($data);
+            $cursor = 0;
+            $path = $at;
+            $plain = [];
+        }
+    }
+
+    /**
+     * @param array{string, list<string>} $walk
+     * @param array<int, true> $ids
+     * @return array{array<array-key, mixed>, ?int}|null
+     */
+    private function branch(mixed $value, array $walk, string $path, array &$ids): ?array
+    {
+        if (is_array($value)) {
+            return [$value, null];
         }
 
         if (!is_object($value) || $value instanceof UnitEnum) {
-            return $value;
+            return null;
         }
 
-        if (in_array(needle: spl_object_id($value), haystack: $walk[2], strict: true)) {
+        $id = spl_object_id($value);
+        if (isset($ids[$id])) {
             throw UnencodableDataException::referenceCycle(format: $walk[0], path: $path);
         }
 
-        return $this->data(object: $value, walk: $walk, path: $path) ?? $value;
+        $properties = $this->inspect($value, $walk[1]);
+        if (!$properties->declared()) {
+            return null;
+        }
+
+        $ids[$id] = true;
+
+        return [$properties->values(), $id];
     }
 
     /**
      * @template T of object
-     *
-     * @param T                       $target
-     * @param array<array-key, mixed> $data
-     * @param list<string>            $groups
-     *
+     * @param Generator<int, array{object, array<array-key, mixed>, string, ?string, string}, ?object, T|null> $root
+     * @param list<string> $groups
      * @return T|null null when the target declares no #[Serialize]
      */
-    private function apply(object $target, array $data, array $groups, string $path): ?object
+    private function complete(Generator $root, array $groups): ?object
+    {
+        $frame = $root;
+        /** @var list<array{Generator<int, array{object, array<array-key, mixed>, string, ?string, string}, ?object, ?object>, ?string}> $parents */
+        $parents = [];
+        /** @var array<string, true> $active */
+        $active = [];
+
+        while (true) {
+            $next = $frame->current();
+            if ($next === null) {
+                if ($parents === []) {
+                    return $root->getReturn();
+                }
+
+                $completed = $frame->getReturn();
+                [$frame, $owner] = array_pop($parents);
+                if ($owner !== null) {
+                    unset($active[$owner]);
+                }
+                $frame->send($completed);
+                continue;
+            }
+
+            [$child, $payload, $at, $identity, $property] = $next;
+            if ($identity !== null) {
+                $this->claimHydration(identity: $identity, path: $at, property: $property, active: $active);
+            }
+            $parents[] = [$frame, $identity];
+            $frame = $this->apply(target: $child, data: $payload, groups: $groups, path: $at);
+        }
+    }
+
+    /**
+     * @template T of object
+     * @param T $target
+     * @param array<array-key, mixed> $data
+     * @param list<string> $groups
+     * @return Generator<int, array{object, array<array-key, mixed>, string, ?string, string}, ?object, T|null>
+     */
+    private function apply(object $target, array $data, array $groups, string $path): Generator
     {
         $properties = SerializedProperties::of(target: $target, groups: $groups);
 
@@ -204,13 +307,28 @@ final readonly class AttributeSerializer
             $value = $data[$name];
 
             if (is_object($current[$name]) && is_array($value)) {
-                $value = $this->apply(target: $current[$name], data: $value, groups: $groups, path: $at) ?? $value;
+                $reference = ReflectionReference::fromArrayElement($data, $name);
+                $identity = $reference === null ? null : spl_object_id($current[$name]) . ':' . bin2hex($reference->getId());
+                $nested = yield [$current[$name], $value, $at, $identity, $target::class . '::$' . $property];
+                $value = $nested ?? $value;
             }
 
             $copy = $this->write(target: $copy, property: $property, value: $value, path: $at);
         }
 
         return $copy;
+    }
+
+    /**
+     * @param array<string, true> $active
+     */
+    private function claimHydration(string $identity, string $path, string $property, array &$active): void
+    {
+        if (isset($active[$identity])) {
+            throw PayloadMismatchException::doesNotFit(path: $path, property: $property, type: 'array');
+        }
+
+        $active[$identity] = true;
     }
 
     /**
@@ -224,12 +342,14 @@ final readonly class AttributeSerializer
     {
         $fit = PropertyType::fit(new ReflectionProperty($target, $property), $value);
 
+        if (!$fit[0]) {
+            throw PayloadMismatchException::doesNotFit(path: $path, property: $target::class . '::$' . $property, type: get_debug_type($value));
+        }
+
         try {
-            return $fit[0]
-                ? $this->applier->applyChanges($target, [$property => $fit[1]])
-                : throw PayloadMismatchException::doesNotFit(path: $path, property: $target::class . '::$' . $property, type: get_debug_type($value));
+            return $this->applier->applyChanges($target, [$property => $fit[1]]);
         } catch (Runtime $rejected) {
-            throw PayloadMismatchException::doesNotFit(path: $path, property: $target::class . '::$' . $property, type: get_debug_type($value), previous: $rejected);
+            throw PropertyApplicationException::failed(path: $path, property: $target::class . '::$' . $property, previous: $rejected);
         }
     }
 }

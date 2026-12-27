@@ -24,7 +24,8 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  * producing a document that does not parse.
  *
  * Preconditions: the data is plain data (PlainData); text goes through
- * DOM text nodes, which escape markup.
+ * DOM text nodes, which escape markup. An active array reference cycle
+ * is refused rather than followed indefinitely.
  *
  * Thread-safety: stateless.
  *
@@ -32,8 +33,13 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *
  * Example:
  *
- *     XmlBuilder::fill(element: $root, data: ['@id' => 7, 'tags' => ['a', 'b']], path: '', format: 'xml');
- *     // <root id="7"><tags><item>a</item><item>b</item></tags></root>
+ * ```php
+ * use KaririCode\Serializer\Core\XmlBuilder;
+ * $document = new DOMDocument();
+ * $root = $document->appendChild($document->createElement('root'));
+ * XmlBuilder::fill($root, ['@id' => 7, 'tags' => ['a', 'b']], '', 'xml');
+ * assert($document->saveXML($root) === '<root id="7"><tags><item>a</item><item>b</item></tags></root>');
+ * ```
  *
  * References: XML 1.0 (Fifth Edition) §2.2 and §2.3; ADR-005; SPEC-002 §2.
  *
@@ -46,17 +52,48 @@ final class XmlBuilder
      */
     public static function fill(DOMElement $element, array $data, string $path, string $format): void
     {
-        /** @var mixed $value Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
-        foreach ($data as $key => $value) {
-            $at = PlainData::join($path, $key);
+        /** @var list<array{DOMElement, array<array-key, mixed>, list<array-key>, int, string, ?string}> $parents */
+        $parents = [];
+        $references = new ActiveArrayReferences();
+        $keys = array_keys($data);
+        $cursor = 0;
 
+        while (true) {
+            if ($cursor === count($keys)) {
+                if ($parents === []) {
+                    return;
+                }
+
+                [$element, $data, $keys, $cursor, $path, $owner] = array_pop($parents);
+                $references->release($owner);
+                continue;
+            }
+
+            $key = $keys[$cursor++];
+            $at = PlainData::join($path, $key);
+            /** @var mixed $value Psalm reports MixedAssignment for narrowed mixed values (E-077) */
+            $value = $data[$key];
             if ($key === '#') {
                 $element->appendChild(self::document($element)->createTextNode(self::text(value: $value, path: $at, format: $format)));
-            } elseif (is_string($key) && str_starts_with($key, '@')) {
-                self::attribute(element: $element, name: substr($key, 1), value: $value, where: [$at, $format]);
-            } else {
-                self::child(element: $element, name: is_int($key) ? 'item' : $key, value: $value, where: [$at, $format]);
+                continue;
             }
+            if (is_string($key) && str_starts_with($key, '@')) {
+                self::attribute(element: $element, name: substr($key, 1), value: $value, where: [$at, $format]);
+                continue;
+            }
+
+            $child = self::child(element: $element, name: is_int($key) ? 'item' : $key, value: $value, where: [$at, $format]);
+            if (!is_array($value)) {
+                continue;
+            }
+
+            $owner = $references->claim(data: $data, key: $key, path: $at, format: $format);
+            $parents[] = [$element, $data, $keys, $cursor, $path, $owner];
+            $element = $child;
+            $data = $value;
+            $keys = array_keys($data);
+            $cursor = 0;
+            $path = $at;
         }
     }
 
@@ -81,17 +118,17 @@ final class XmlBuilder
     /**
      * @param array{string, string} $where the path and the format
      */
-    private static function child(DOMElement $element, string $name, mixed $value, array $where): void
+    private static function child(DOMElement $element, string $name, mixed $value, array $where): DOMElement
     {
         $child = self::element(self::document($element), $name)
             ?? throw UnencodableDataException::xmlKeyNotAName(format: $where[1], path: $where[0]);
         $element->appendChild($child);
 
-        if (is_array($value)) {
-            self::fill(element: $child, data: $value, path: $where[0], format: $where[1]);
-        } elseif ($value !== null) {
+        if (!is_array($value) && $value !== null) {
             $child->appendChild(self::document($element)->createTextNode(self::text(value: $value, path: $where[0], format: $where[1])));
         }
+
+        return $child;
     }
 
     /**

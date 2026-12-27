@@ -33,8 +33,8 @@
         "ext-dom": "*",
         "ext-libxml": "*",
         "ext-mbstring": "*",
-        "kariricode/contract": "^2.12",
-        "kariricode/exception": "^2.0.3"
+        "kariricode/contract": "^2.16",
+        "kariricode/exception": "^2.1.10"
     },
     "suggest": {
         "kariricode/property-inspector": "Implements the kariricode/contract PropertyInspector and PropertyChangeApplier that AttributeSerializer reads #[Serialize] attributes and writes deserialized copies with (^4.0)"
@@ -97,14 +97,14 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.8.1",
+            "spec": "4.10.3",
             "error-code-range": "SER 3500–3599",
             "providers": [
                 "KaririCode\\Serializer\\Provider\\SerializerServiceProvider"
             ]
         },
         "branch-alias": {
-            "dev-main": "3.x-dev"
+            "dev-main": "4.x-dev"
         }
     }
 }

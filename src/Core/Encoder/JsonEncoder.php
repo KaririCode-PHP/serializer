@@ -25,7 +25,7 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  * root that is not an object or an array; with 'strict' it also refuses
  * an object that repeats a name and a number that PHP would change, and
  * reads the rest as it does without it. A string or key that is not
- * UTF-8 is refused with its path.
+ * UTF-8 is refused with its path under the default writing flags.
  *
  * Preconditions: 'flags' (int) replaces the default flags of the
  * direction (JSON_THROW_ON_ERROR is always added; on writing,
@@ -38,9 +38,14 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  *
  * Example:
  *
- *     $engine->serialize(['name' => 'José', 'total' => 1.0], 'json')->payload; // {"name":"José","total":1.0}
- *     $engine->deserialize('{"order":12345678901234567890}', 'json');          // ['order' => '12345678901234567890']
- *     $engine->deserialize('{"a":1,"a":2}', 'json', ['strict' => true]);       // throws MalformedPayloadException
+ * ```php
+ * use KaririCode\Serializer\Core\Encoder\JsonEncoder;
+ * use KaririCode\Serializer\Core\FormatContext;
+ * $encoder = new JsonEncoder();
+ * $context = new FormatContext('json');
+ * assert($encoder->encode(['name' => 'José', 'total' => 1.0], $context) === '{"name":"José","total":1.0}');
+ * assert($encoder->decode('{"order":12345678901234567890}', $context) === ['order' => '12345678901234567890']);
+ * ```
  *
  * References: RFC 8259; ADR-002; ADR-010; SPEC-002 §1.
  *
@@ -74,9 +79,14 @@ final readonly class JsonEncoder implements Encoder
         try {
             return (string) json_encode(value: $data, flags: $flags | JSON_THROW_ON_ERROR, depth: self::depth($context));
         } catch (JsonException $error) {
-            // The engine leaves only plain data within the depth limit, so
-            // what json_encode() can still refuse is a string or key that is not UTF-8.
-            throw UnencodableDataException::jsonNotUtf8(format: $context->format, path: PlainData::firstInvalidUtf8($data) ?? '', previous: $error);
+            // The engine normally receives checked plain data. Public
+            // encoder calls can also fail for reasons other than UTF-8.
+            throw match ($error->getCode()) {
+                JSON_ERROR_UTF8 => UnencodableDataException::jsonNotUtf8(format: $context->format, path: PlainData::firstInvalidUtf8(data: $data, depth: self::depth($context)) ?? '', previous: $error),
+                JSON_ERROR_RECURSION => UnencodableDataException::referenceCycle(format: $context->format, path: '', previous: $error),
+                JSON_ERROR_DEPTH => UnencodableDataException::nestsTooDeep(format: $context->format, path: '', depth: self::depth($context), previous: $error),
+                default => UnencodableDataException::jsonEncodingFailed(format: $context->format, previous: $error),
+            };
         }
     }
 

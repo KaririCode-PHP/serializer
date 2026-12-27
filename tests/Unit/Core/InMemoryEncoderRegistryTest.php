@@ -12,7 +12,9 @@ use KaririCode\Serializer\Core\Encoder\CsvEncoder;
 use KaririCode\Serializer\Core\Encoder\JsonEncoder;
 use KaririCode\Serializer\Core\Encoder\QueryStringEncoder;
 use KaririCode\Serializer\Core\Encoder\XmlEncoder;
-use KaririCode\Serializer\Exception\InvalidFormatException;
+use KaririCode\Serializer\Exception\DuplicateFormatException;
+use KaririCode\Serializer\Exception\InvalidFormatNameException;
+use KaririCode\Serializer\Exception\UnknownFormatException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
@@ -66,7 +68,7 @@ final class InMemoryEncoderRegistryTest extends TestCase
     {
         $registry = InMemoryEncoderRegistry::withDefaults();
 
-        $this->expectException(InvalidFormatException::class);
+        $this->expectException(DuplicateFormatException::class);
         $this->expectExceptionMessage('[SER_3501] An encoder is already registered for the format "json".');
 
         $registry->register(new JsonEncoder());
@@ -75,7 +77,7 @@ final class InMemoryEncoderRegistryTest extends TestCase
     #[Test]
     public function aFormatHasAName(): void
     {
-        $this->expectException(InvalidFormatException::class);
+        $this->expectException(InvalidFormatNameException::class);
         $this->expectExceptionMessage('[SER_3503] An encoder must name its format with a non-empty string.');
 
         (new InMemoryEncoderRegistry())->register(self::encoder(''));
@@ -84,7 +86,7 @@ final class InMemoryEncoderRegistryTest extends TestCase
     #[Test]
     public function anUnknownFormatThrows(): void
     {
-        $this->expectException(InvalidFormatException::class);
+        $this->expectException(UnknownFormatException::class);
         $this->expectExceptionMessage('[SER_3502] No encoder is registered for the format "yaml".');
 
         InMemoryEncoderRegistry::withDefaults()->resolve('yaml');

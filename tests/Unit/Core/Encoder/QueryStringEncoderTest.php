@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Tests\Unit\Core\Encoder;
 
+use KaririCode\Serializer\Core\ActiveArrayReferences;
 use KaririCode\Serializer\Core\FormatContext;
 use KaririCode\Serializer\Core\QueryStringParser;
 use KaririCode\Serializer\Core\ScalarText;
@@ -14,6 +15,7 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -22,6 +24,7 @@ use PHPUnit\Framework\TestCase;
 // ─────────────────────────────────────────────────────────────────────
 
 #[CoversClass(QueryStringEncoder::class)]
+#[CoversClass(ActiveArrayReferences::class)]
 #[CoversClass(QueryStringParser::class)]
 #[CoversClass(ScalarText::class)]
 final class QueryStringEncoderTest extends TestCase
@@ -69,6 +72,7 @@ final class QueryStringEncoderTest extends TestCase
      */
     #[Test]
     #[DataProvider('unencodable')]
+    #[Group('fail-closed')]
     public function whatAQueryStringCannotHoldIsRefused(array $data, string $path, string $what): void
     {
         $where = $path === '' ? 'the root' : '"' . $path . '"';
@@ -101,6 +105,13 @@ final class QueryStringEncoderTest extends TestCase
         yield 'text after brackets is part of the name' => ['a[b]c=1', ['a[b]c' => '1']];
         yield 'numeric names become integer keys' => ['0=x&1=y&a[2]=z', [0 => 'x', 1 => 'y', 'a' => [2 => 'z']]];
         yield 'an empty name' => ['=x', ['' => 'x']];
+        yield 'negative key append and ordering' => ['a[-3]=x&a[]=y&a[]=z&a[01]=w&a[-3]=r', ['a' => [-3 => 'r', -2 => 'y', -1 => 'z', '01' => 'w']]];
+        yield 'named numeric replacement preserves order' => ['a[2]=x&a[01]=y&a[-1]=z&a[]=q&a[2]=r', ['a' => [2 => 'r', '01' => 'y', -1 => 'z', 3 => 'q']]];
+        yield 'plus and leading space differ from numeric key' => ['a[+1]=x&a[%2B1]=y&a[1]=z&a[]=q', ['a' => [' 1' => 'x', '+1' => 'y', 1 => 'z', 2 => 'q']]];
+        yield 'integer overflow remains string key' => ['a[9223372036854775808]=x&a[]=y', ['a' => ['9223372036854775808' => 'x', 0 => 'y']]];
+        yield 'nested explicit index and append share state' => ['a[1][x]=a&a[1][]=b&a[1][0]=c&a[1][]=d', ['a' => [1 => ['x' => 'a', 0 => 'c', 1 => 'd']]]];
+        yield 'append starts a fresh nested branch' => ['a[][2]=x&a[][2]=y', ['a' => [[2 => 'x'], [2 => 'y']]]];
+        yield 'scalar and array replace repeatedly' => ['a[b][c]=x&a[b]=y&a[b][]=z&a[b][0]=r', ['a' => ['b' => ['r']]]];
         yield 'nothing' => ['', []];
         yield 'invalid percent sequences kept' => ['a=%zz%', ['a' => '%zz%']];
         yield 'a question mark is part of the first name' => ['?a=1', ['?a' => '1']];
@@ -117,6 +128,7 @@ final class QueryStringEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function namesNestedPastTheDepthAreRefused(): void
     {
         $engine = self::engine();
@@ -137,6 +149,7 @@ final class QueryStringEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function appendingPastTheLargestIntegerKeyIsRefused(): void
     {
         $this->expectException(MalformedPayloadException::class);
@@ -177,6 +190,42 @@ final class QueryStringEncoderTest extends TestCase
         $engine->deserialize('a' . str_repeat('[]', 512) . '=1', 'query_string');
     }
 
+    #[Test]
+    public function configuredDeepNamedPathPreservesSiblingOrderAndReplacements(): void
+    {
+        $path = 'a' . str_repeat('[0][01]', 511);
+        $query = $path . '[first]=x&' . $path . '[second]=y&' . $path . '[first]=r';
+        $data = self::engine()->deserialize($query, 'query_string', ['depth' => 1024]);
+        self::assertIsArray($data);
+        $value = $data['a'];
+        for ($level = 0; $level < 511; ++$level) {
+            self::assertIsArray($value);
+            self::assertSame([0], array_keys($value));
+            $value = $value[0];
+            self::assertIsArray($value);
+            self::assertSame(['01'], array_keys($value));
+            $value = $value['01'];
+        }
+        self::assertSame(['first' => 'r', 'second' => 'y'], $value);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aDeepAppendChecksTheLargestKeyBeforeDescending(): void
+    {
+        $path = 'a' . str_repeat('[child]', 510);
+        $query = $path . '[' . PHP_INT_MAX . ']=x&' . $path . '[][x]=y';
+
+        try {
+            self::engine()->deserialize($query, 'query_string', ['depth' => 513]);
+            self::fail('Append beyond the largest integer key was accepted.');
+        } catch (MalformedPayloadException $exception) {
+            self::assertStringContainsString('a name appends past the largest integer key', $exception->getMessage());
+        }
+
+        self::assertSame(['ok' => ['fresh']], self::engine()->deserialize('ok[]=fresh', 'query_string'));
+    }
+
     /**
      * @return iterable<string, array{array<array-key, mixed>}>
      */
@@ -208,6 +257,54 @@ final class QueryStringEncoderTest extends TestCase
         self::assertSame('query_string', $encoder->format());
         self::assertSame('a=1', $encoder->encode(['a' => 1], $context));
         self::assertSame(['a' => '1'], $encoder->decode('a=1', $context));
+    }
+
+    #[Test]
+    public function aSharedArrayReferenceIsNotACycle(): void
+    {
+        $shared = ['n' => 1];
+        $data = ['a' => &$shared, 'b' => &$shared];
+        self::assertSame('a%5Bn%5D=1&b%5Bn%5D=1', (new QueryStringEncoder())->encode($data, new FormatContext('query_string')));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function directEncodingRefusesAnActiveReferenceCycle(): void
+    {
+        $data = [];
+        $data['child'] = &$data;
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('reference cycle');
+        (new QueryStringEncoder())->encode($data, new FormatContext('query_string'));
+    }
+
+    #[Test]
+    public function writingSupportsTheEngineDepthLimitWithoutPhpRecursion(): void
+    {
+        $data = ['n' => 'leaf'];
+        for ($level = 1; $level < 512; ++$level) {
+            $data = ['n' => $data];
+        }
+
+        $expected = 'n' . str_repeat('%5Bn%5D', 511) . '=leaf';
+        $engine = self::engine();
+        self::assertSame($expected, $engine->serialize($data, 'query_string')->payload);
+        self::assertSame($data, $engine->deserialize($expected, 'query_string'));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function excessiveWriteDepthIsRefusedBeforeTheEncoder(): void
+    {
+        $data = ['n' => 'leaf'];
+        for ($level = 1; $level <= 512; ++$level) {
+            $data = ['n' => $data];
+        }
+
+        $this->expectException(UnencodableDataException::class);
+        $this->expectExceptionMessage('deeper than the depth limit (512)');
+        self::engine()->serialize($data, 'query_string');
     }
 
     private static function engine(): SerializerEngine

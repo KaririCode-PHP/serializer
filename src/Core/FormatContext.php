@@ -25,8 +25,11 @@ use KaririCode\Serializer\Exception\InvalidFormatException;
  *
  * Example:
  *
- *     $context = new FormatContext(format: 'csv', parameters: ['separator' => ';']);
- *     $context->stringParameter('separator', ','); // ';'
+ * ```php
+ * use KaririCode\Serializer\Core\FormatContext;
+ * $context = new FormatContext('csv', ['separator' => ';']);
+ * assert($context->stringParameter('separator', ',') === ';');
+ * ```
  *
  * References: ADR-001; SPEC-001 §4.
  *

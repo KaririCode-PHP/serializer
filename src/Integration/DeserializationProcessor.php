@@ -27,7 +27,12 @@ use KaririCode\Serializer\Exception\UnsupportedInputException;
  *
  * Example:
  *
- *     (new Pipeline([new DeserializationProcessor($engine, 'json'), $sanitize, $validate]))->process($body);
+ * ```php
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * use KaririCode\Serializer\Integration\DeserializationProcessor;
+ * $processor = new DeserializationProcessor(new SerializerEngine(), 'json');
+ * assert($processor->process('{"id":7}') === ['id' => 7]);
+ * ```
  *
  * References: kariricode/contract Processor; ADR-006.
  *

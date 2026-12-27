@@ -24,8 +24,13 @@ namespace KaririCode\Serializer\Contract;
  *
  * Example:
  *
- *     $header = $context->boolParameter('header', true);
- *     $depth = $context->intParameter(name: 'depth', default: 512, minimum: 1, maximum: 2_147_483_647);
+ * ```php
+ * use KaririCode\Serializer\Contract\SerializationContext;
+ * use KaririCode\Serializer\Core\FormatContext;
+ * $context = new FormatContext('csv', ['header' => false]);
+ * assert($context instanceof SerializationContext);
+ * assert($context->boolParameter('header', true) === false);
+ * ```
  *
  * References: ADR-001; SPEC-001 §4.
  *

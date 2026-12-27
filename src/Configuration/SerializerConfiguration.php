@@ -14,7 +14,7 @@ namespace KaririCode\Serializer\Configuration;
  * ('pretty' for json and xml). A call's own parameters override both.
  *
  * Preconditions: the default format is registered when the engine first
- * uses it; an unknown one throws InvalidFormatException then.
+ * uses it; an unknown one throws UnknownFormatException then.
  *
  * Thread-safety: immutable.
  *
@@ -22,7 +22,12 @@ namespace KaririCode\Serializer\Configuration;
  *
  * Example:
  *
- *     new SerializerEngine(configuration: new SerializerConfiguration(defaultFormat: 'xml', prettyPrint: true));
+ * ```php
+ * use KaririCode\Serializer\Configuration\SerializerConfiguration;
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * $engine = new SerializerEngine(configuration: new SerializerConfiguration(defaultFormat: 'xml', prettyPrint: true));
+ * assert(str_contains($engine->serialize(['id' => 7])->payload, '<id>7</id>'));
+ * ```
  *
  * References: ADR-001; SPEC-001 §6.
  *

@@ -36,8 +36,17 @@ use KaririCode\Serializer\Exception\ConfigurationException;
  *
  * Example:
  *
- *     (new SerializerServiceProvider())->register($container);
- *     $engine = $container->get(SerializerEngine::class);
+ * ```php
+ * use KaririCode\Serializer\Provider\SerializerServiceProvider;
+ * use KaririCode\Serializer\Core\SerializerEngine;
+ * use KaririCode\Serializer\Tests\Support\MemoryContainer;
+ * // The test fixture implements the official BindableContainer contract.
+ * $container = new MemoryContainer();
+ * (new SerializerServiceProvider())->register($container);
+ * $engine = $container->get(SerializerEngine::class);
+ * assert($engine instanceof SerializerEngine);
+ * assert($engine->serialize(['id' => 7], 'json')->payload === '{"id":7}');
+ * ```
  *
  * References: kariricode/contract DI\ServiceProvider; ADR-006.
  *

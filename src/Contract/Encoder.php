@@ -28,11 +28,16 @@ namespace KaririCode\Serializer\Contract;
  *
  * Example:
  *
- *     final readonly class NdjsonEncoder implements Encoder
- *     {
- *         public function format(): string { return 'ndjson'; }
- *         // encode(): one JSON document per record; decode(): the reverse
- *     }
+ * ```php
+ * use KaririCode\Serializer\Contract\Encoder;
+ * use KaririCode\Serializer\Core\Encoder\JsonEncoder;
+ * use KaririCode\Serializer\Core\FormatContext;
+ * $encoder = new JsonEncoder();
+ * assert($encoder instanceof Encoder);
+ * $context = new FormatContext('json');
+ * assert($encoder->encode(['id' => 7], $context) === '{"id":7}');
+ * assert($encoder->decode('{"id":7}', $context) === ['id' => 7]);
+ * ```
  *
  * References: ADR-001; ADR-002; SPEC-001 §3.
  *

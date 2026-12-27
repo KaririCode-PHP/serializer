@@ -41,11 +41,15 @@ quoted with control characters neutralized.
 
    | Code | Exception | Family | Raised for |
    |---|---|---|---|
-   | 3501–3504 | `InvalidFormatException` | Configuration | duplicate, unknown or unnamed format; a parameter of the wrong type or value |
+   | 3501 | `DuplicateFormatException` | Configuration | duplicate format (ADR-012) |
+   | 3502 | `UnknownFormatException` | Configuration | unknown format (ADR-012) |
+   | 3503 | `InvalidFormatNameException` | Configuration | empty format name (ADR-012) |
+   | 3504 | `InvalidFormatException` | Configuration | a parameter of the wrong type or value |
    | 3505 | `InvalidAttributeException` | Configuration | `#[Serialize]` written wrongly; an object that declares nothing |
    | 3521 | `UnencodableDataException` | Validation | data the format cannot hold, with its path |
    | 3522 | `MalformedPayloadException` | Protocol | a payload that breaks its format's grammar |
    | 3523 | `PayloadMismatchException` | Validation | a payload value that does not fit its property |
+   | 3524 | `PropertyApplicationException` | Runtime | a property applier fails after the payload value fits (4.0.0 refinement, ADR-003) |
    | 3540 | `ConfigurationException` | Configuration | a container binding of the wrong type |
    | 3560 | `UnsupportedInputException` | Validation | a processor given the wrong type |
 

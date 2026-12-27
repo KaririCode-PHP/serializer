@@ -4,7 +4,6 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Exception;
 
-use KaririCode\Exception\ErrorCode;
 use KaririCode\Exception\ValidationException as ValidationBase;
 
 // ── Exception: UnsupportedInputException ─────────────────────────────
@@ -24,7 +23,12 @@ use KaririCode\Exception\ValidationException as ValidationBase;
  *
  * Example:
  *
- *     throw UnsupportedInputException::notAnArray(get_debug_type($input));
+ * ```php
+ * use KaririCode\Serializer\Exception\UnsupportedInputException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * $exception = UnsupportedInputException::notAnArray('string');
+ * assert($exception->errorCode === SerializerCode::UnsupportedInput);
+ * ```
  *
  * References: ADR-004; kariricode/contract Processor and Serializer.
  *
@@ -33,29 +37,21 @@ use KaririCode\Exception\ValidationException as ValidationBase;
 final class UnsupportedInputException extends ValidationBase implements SerializerException
 {
     /** The debug type of the input the processor cannot take. */
-    public private(set) string $givenType = '';
+    public readonly string $givenType;
 
-    /**
-     * @deprecated 3.1.0 Private in 4.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-009).
-     */
-    public function __construct(ErrorCode $errorCode, string $message, ?\Throwable $previous = null)
+    private function __construct(string $message, string $givenType)
     {
-        parent::__construct(errorCode: $errorCode, message: $message, previous: $previous);
+        parent::__construct(errorCode: SerializerCode::UnsupportedInput, message: $message);
+        $this->givenType = $givenType;
     }
 
     public static function notAnArray(string $type): self
     {
-        $unsupported = new self(SerializerCode::UnsupportedInput, "The serialization processor expects an array, {$type} given.");
-        $unsupported->givenType = $type;
-
-        return $unsupported;
+        return new self(message: "The serialization processor expects an array, {$type} given.", givenType: $type);
     }
 
     public static function notAString(string $type): self
     {
-        $unsupported = new self(SerializerCode::UnsupportedInput, "The deserialization processor expects a string payload, {$type} given.");
-        $unsupported->givenType = $type;
-
-        return $unsupported;
+        return new self(message: "The deserialization processor expects a string payload, {$type} given.", givenType: $type);
     }
 }

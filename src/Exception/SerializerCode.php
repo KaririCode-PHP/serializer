@@ -29,7 +29,11 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     $error->errorCode === SerializerCode::UnknownFormat; // [SER_3502]
+ * ```php
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * assert(SerializerCode::UnknownFormat->value === 3502);
+ * assert(SerializerCode::prefix() === 'SER');
+ * ```
  *
  * References: ADR-004; kariricode/exception CODE-BLOCKS.md.
  *
@@ -45,6 +49,7 @@ enum SerializerCode: int implements ErrorCode
     case UnencodableData = 3521;
     case MalformedPayload = 3522;
     case PayloadMismatch = 3523;
+    case PropertyApplicationFailure = 3524;
     case InvalidBinding = 3540;
     case UnsupportedInput = 3560;
 

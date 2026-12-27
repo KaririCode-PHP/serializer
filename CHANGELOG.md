@@ -6,6 +6,73 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-27
+
+### Engineering
+
+- Adopt admitted DevKit 1.14.0 and its first-party cognitive-complexity
+  extension (Specification 4.10.1, E-099). Remove the abandoned analyser
+  without changing other locked packages, analysis paths or quality budgets.
+
+### Fixed
+
+- Write nested XML and query strings without consuming a PHP call frame
+  for each container; preserve order, diagnostics and the engine depth
+  boundary under Xdebug.
+
+### Security
+
+- Reject active array-reference cycles in the XML and query-string
+  write traversals, allowing a completed reference to be used by a sibling.
+
+- Bound UTF-8 error diagnostics, including direct public calls and failed
+  JSON encoding of circular arrays, without changing the successful encode
+  path. Track active array references and allow their reuse across siblings.
+  Distinguish native recursion, depth and other encoding failures from UTF-8
+  errors; preserve the native cause without attempting an unrelated walk.
+
+### Breaking changes
+
+- SerializationResult data now contains the detached normalized plain-data
+  snapshot used by the encoder, rather than caller-owned references or
+  objects. Backed enums become their values and SerializableData objects
+  become their public-property maps. Completion events share the same
+  immutable result, and deserialization observers snapshot decoded data
+  without changing the returned array.
+
+- Complete the ADR-009 migration (ADR-012): private fixed-code exception
+  constructors and removal of three deprecated free-text factories. Split
+  registry failures into three final exception types, retaining their numeric
+  codes and configuration family. Callers should migrate registry catches;
+  parameter failures retain `InvalidFormatException`. Diagnostic fields are
+  native readonly, with their existing public types and values preserved.
+
+- Classify property applier Runtime failures as `PropertyApplicationException`
+  (SER_3524), preserving the original cause. `PayloadMismatchException`
+  (SER_3523) remains for proven input incompatibility.
+- Require Contract ^2.16 and Exception ^2.1.10, matching the existing
+  verified runtime lock and its explicit public API tiers.
+
+- Traverse strict JSON with explicit container frames instead of recursive PHP
+  calls, preserving the declared depth, decoded values, original number
+  observations and all existing refusals.
+- Traverse query-string bracket paths iteratively, preserving declared depth,
+  named-key replacement, native numeric append order and overflow refusal.
+- Write canonical JSON using explicit container traversal, preserving canonical
+  bytes, depth limits and first-error paths without recursive PHP call frames.
+- Normalize plain data and locate invalid UTF-8 iteratively, retaining depth
+  and object-cycle refusals, insertion order and first invalid paths.
+- Traverse attributed serialization and hydration without native recursion,
+  preserving depth and cycle checks, property application order and copies.
+
+- Confine the existing read-only workflow token to DevKit tag metadata requests;
+  reject denied and redirected responses without relaxing provenance checks.
+
+### Changed
+
+- Adopt the signed and admitted DevKit 1.13.0 and target Specification
+  4.10.0 while retaining the existing manifest declaration and admission gates.
+
 ### Added
 
 - Opt-in `StrictJsonReader::readObserved()` retains exact numeric tokens,

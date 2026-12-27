@@ -14,6 +14,7 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 
@@ -25,6 +26,65 @@ use PHPUnit\Framework\TestCase;
 #[CoversClass(PlainData::class)]
 final class JsonEncoderTest extends TestCase
 {
+    #[Test]
+    #[Group('fail-closed')]
+    public function directEncoderCannotExhaustMemoryWhileDiagnosingAReferenceCycle(): void
+    {
+        $cycle = [];
+        $cycle['self'] = &$cycle;
+
+        try {
+            (new JsonEncoder())->encode($cycle, new FormatContext(format: 'json', parameters: ['depth' => 2_147_483_647]));
+            self::fail('The direct encoder accepted a reference cycle.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('', $error->path);
+            self::assertNull($error->depth);
+            self::assertSame(JSON_ERROR_RECURSION, $error->getPrevious()?->getCode());
+            self::assertStringContainsString('reference cycle', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function nativeJsonDepthFailureIsNotClassifiedAsUtf8(): void
+    {
+        try {
+            (new JsonEncoder())->encode(['a' => ['b']], new FormatContext(format: 'json', parameters: ['depth' => 1]));
+            self::fail('The direct encoder accepted excess depth.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('', $error->path);
+            self::assertSame(1, $error->depth);
+            self::assertSame(JSON_ERROR_DEPTH, $error->getPrevious()?->getCode());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function otherNativeJsonFailureIsNotClassifiedAsUtf8(): void
+    {
+        try {
+            (new JsonEncoder())->encode(['number' => INF], new FormatContext('json'));
+            self::fail('The direct encoder accepted a non-finite number.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('', $error->path);
+            self::assertSame(JSON_ERROR_INF_OR_NAN, $error->getPrevious()?->getCode());
+            self::assertStringContainsString('cannot encode the supplied data as JSON', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function nativeUtf8FailureKeepsTheSpecificPathAndCause(): void
+    {
+        try {
+            (new JsonEncoder())->encode(['a' => ["\xFF"]], new FormatContext(format: 'json', parameters: ['depth' => 2]));
+            self::fail('The direct encoder accepted invalid UTF-8.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('a.0', $error->path);
+            self::assertSame(JSON_ERROR_UTF8, $error->getPrevious()?->getCode());
+        }
+    }
+
     /**
      * @return iterable<string, array{array<array-key, mixed>, array<string, mixed>, string}>
      */
@@ -97,6 +157,7 @@ final class JsonEncoderTest extends TestCase
      */
     #[Test]
     #[DataProvider('malformed')]
+    #[Group('fail-closed')]
     public function malformedJsonIsRefused(string $json, string $reason, ?string $parser): void
     {
         try {
@@ -134,6 +195,7 @@ final class JsonEncoderTest extends TestCase
      */
     #[Test]
     #[DataProvider('notUtf8')]
+    #[Group('fail-closed')]
     public function textThatIsNotUtf8IsRefusedWithItsPath(array $data, string $path): void
     {
         try {
@@ -147,6 +209,7 @@ final class JsonEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function partialOutputIsRefused(): void
     {
         $this->expectException(InvalidFormatException::class);
@@ -214,6 +277,7 @@ final class JsonEncoderTest extends TestCase
 
     #[Test]
     #[DataProvider('refusedWhenStrict')]
+    #[Group('fail-closed')]
     public function strictReadingRefusesWhatPhpWouldChange(string $json, string $rule): void
     {
         $this->expectException(MalformedPayloadException::class);
@@ -232,6 +296,7 @@ final class JsonEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function strictIsABoolean(): void
     {
         $this->expectException(InvalidFormatException::class);
@@ -254,6 +319,7 @@ final class JsonEncoderTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theDepthLimitAppliesOnWritingToo(): void
     {
         $this->expectException(UnencodableDataException::class);

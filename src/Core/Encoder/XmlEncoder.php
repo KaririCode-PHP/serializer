@@ -32,13 +32,18 @@ use KaririCode\Serializer\Exception\MalformedPayloadException;
  * Thread-safety: stateless; around each read, libxml's internal-errors
  * setting is saved and restored and its error buffer cleared.
  *
- * Side effects: none.
+ * Side effects: reading temporarily changes the libxml internal-errors
+ * setting and clears its error buffer; the setting is restored.
  *
  * Example:
  *
- *     $engine->serialize(['@id' => 7, 'name' => 'Ana', 'tags' => ['a', 'b']], 'xml')->payload;
- *     // <?xml version="1.0" encoding="UTF-8"?>
- *     // <root id="7"><name>Ana</name><tags><item>a</item><item>b</item></tags></root>
+ * ```php
+ * use KaririCode\Serializer\Core\Encoder\XmlEncoder;
+ * use KaririCode\Serializer\Core\FormatContext;
+ * $encoder = new XmlEncoder();
+ * $context = new FormatContext('xml');
+ * assert(str_contains($encoder->encode(['@id' => 7, 'name' => 'Ana'], $context), '<root id="7"><name>Ana</name></root>'));
+ * ```
  *
  * References: XML 1.0 (Fifth Edition); OWASP XML External Entity Prevention Cheat Sheet; ADR-005; SPEC-002 §2.
  *
@@ -83,6 +88,14 @@ final readonly class XmlEncoder implements Encoder
         return is_array($value) ? $value : ($value === '' ? [] : ['#' => $value]);
     }
 
+    private static function parserOptions(): int
+    {
+        /** @var int $noXxe Psalm lacks the PHP 8.4 LIBXML_NO_XXE constant type on libxml 2.9 (E-077). */
+        $noXxe = defined('LIBXML_NO_XXE') ? LIBXML_NO_XXE : 0;
+
+        return LIBXML_NONET | $noXxe;
+    }
+
     private static function parse(string $payload, string $format): DOMDocument
     {
         if ($payload === '') {
@@ -94,7 +107,7 @@ final readonly class XmlEncoder implements Encoder
         libxml_clear_errors();
 
         try {
-            $loaded = $document->loadXML($payload, LIBXML_NONET);
+            $loaded = $document->loadXML($payload, self::parserOptions());
             $error = libxml_get_errors()[0] ?? null;
         } finally {
             libxml_clear_errors();

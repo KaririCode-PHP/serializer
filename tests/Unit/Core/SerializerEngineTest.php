@@ -6,6 +6,8 @@ namespace KaririCode\Serializer\Tests\Unit\Core;
 
 use DateTimeImmutable;
 use KaririCode\Serializer\Configuration\SerializerConfiguration;
+use KaririCode\Serializer\Contract\Encoder;
+use KaririCode\Serializer\Contract\SerializationContext;
 use KaririCode\Serializer\Core\FormatContext;
 use KaririCode\Serializer\Core\InMemoryEncoderRegistry;
 use KaririCode\Serializer\Core\PlainData;
@@ -14,15 +16,19 @@ use KaririCode\Serializer\Event\Operation;
 use KaririCode\Serializer\Event\SerializationCompletedEvent;
 use KaririCode\Serializer\Event\SerializationStartedEvent;
 use KaririCode\Serializer\Exception\InvalidFormatException;
+use KaririCode\Serializer\Exception\UnknownFormatException;
 use KaririCode\Serializer\Exception\UnencodableDataException;
 use KaririCode\Serializer\Core\Result\SerializationResult;
+use KaririCode\Serializer\Tests\Support\ArrayChain;
 use KaririCode\Serializer\Tests\Support\Chain;
 use KaririCode\Serializer\Tests\Support\Level;
 use KaririCode\Serializer\Tests\Support\Money;
 use KaririCode\Serializer\Tests\Support\Plan;
 use KaririCode\Serializer\Tests\Support\Suit;
+use KaririCode\Serializer\ValueObject\PlainDataSnapshot;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
+use PHPUnit\Framework\Attributes\Group;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use stdClass;
@@ -33,6 +39,7 @@ use stdClass;
 
 #[CoversClass(SerializerEngine::class)]
 #[CoversClass(PlainData::class)]
+#[CoversClass(PlainDataSnapshot::class)]
 #[CoversClass(FormatContext::class)]
 #[CoversClass(SerializationResult::class)]
 #[CoversClass(SerializerConfiguration::class)]
@@ -71,7 +78,7 @@ final class SerializerEngineTest extends TestCase
         $engine = new SerializerEngine(registry: $registry);
 
         self::assertSame($registry, $engine->registry);
-        $this->expectException(InvalidFormatException::class);
+        $this->expectException(UnknownFormatException::class);
         $this->expectExceptionMessage('[SER_3502] No encoder is registered for the format "json".');
 
         $engine->serialize(['a' => 1]);
@@ -83,11 +90,126 @@ final class SerializerEngineTest extends TestCase
         $data = ['plan' => Plan::Pro, 'name' => 'Ana'];
         $result = (new SerializerEngine())->serialize($data, 'json');
 
-        self::assertSame($data, $result->data);
+        self::assertSame(['plan' => 'pro', 'name' => 'Ana'], $result->data);
         self::assertSame('{"plan":"pro","name":"Ana"}', $result->payload);
         self::assertSame('json', $result->format);
         self::assertSame(27, $result->payloadSize());
         self::assertSame(2, (new SerializationResult(data: [], payload: 'é', format: 'x'))->payloadSize());
+    }
+
+    #[Test]
+    public function theResultSnapshotsAliasesAndObjectsBeforeTheStartedEvent(): void
+    {
+        $name = 'before';
+        $chain = new Chain();
+        $data = ['name' => &$name, 'plan' => Plan::Pro, 'object' => $chain];
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events, &$name, $chain): void {
+            $events[] = $event;
+            $name = 'after';
+            $chain->name = 'changed';
+        });
+
+        $result = $engine->serialize($data, 'json');
+        $expected = ['name' => 'before', 'plan' => 'pro', 'object' => ['next' => null, 'name' => 'link']];
+        self::assertSame($expected, $result->data);
+        self::assertSame('{"name":"before","plan":"pro","object":{"next":null,"name":"link"}}', $result->payload);
+        self::assertInstanceOf(SerializationCompletedEvent::class, $events[1]);
+        self::assertSame($result, $events[1]->result);
+        $name = 'still later';
+        $chain->name = 'still later';
+        self::assertSame($expected, $result->data);
+    }
+
+    #[Test]
+    public function directlyConstructedResultsSnapshotPlainData(): void
+    {
+        $name = 'first';
+        $chain = new Chain();
+        $result = new SerializationResult(data: ['name' => &$name, 'plan' => Plan::Pro, 'object' => $chain], payload: '{}', format: 'json');
+        $name = 'second';
+        $chain->name = 'changed';
+        $copy = $result->data;
+        $copy['name'] = 'modified copy';
+        self::assertNotSame($copy, $result->data);
+        self::assertSame(['name' => 'first', 'plan' => 'pro', 'object' => ['next' => null, 'name' => 'link']], $result->data);
+    }
+
+    #[Test]
+    public function theDeserializationEventSnapshotsDecoderAliasesWithoutChangingTheReturnValue(): void
+    {
+        $original = 'first';
+        $registry = new InMemoryEncoderRegistry();
+        $registry->register(new readonly class (['name' => &$original]) implements Encoder {
+            /** @param array<array-key, mixed> $data */
+            public function __construct(private array $data) {}
+            public function format(): string
+            {
+                return 'test';
+            }
+            public function encode(array $data, SerializationContext $context): string
+            {
+                return '';
+            }
+            public function decode(string $payload, SerializationContext $context): array
+            {
+                return $this->data;
+            }
+        });
+        $events = [];
+        $engine = new SerializerEngine(registry: $registry, observer: static function (object $event) use (&$events): void {
+            $events[] = $event;
+        });
+        $decoded = $engine->deserialize('unused', 'test');
+        $original = 'second';
+        self::assertSame(['name' => 'second'], $decoded);
+        self::assertInstanceOf(SerializationCompletedEvent::class, $events[1]);
+        self::assertSame(['name' => 'first'], $events[1]->result->data);
+    }
+
+    #[Test]
+    public function anObserverDoesNotChangeNonstrictJsonNumericDecoding(): void
+    {
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events): void {
+            $events[] = $event;
+        });
+        self::assertSame(['n' => INF], $engine->deserialize('{"n":1e400}', 'json'));
+        self::assertInstanceOf(SerializationCompletedEvent::class, $events[1]);
+        self::assertSame(['n' => INF], $events[1]->result->data);
+    }
+
+    #[Test]
+    public function aDeserializationObserverAcceptsConfiguredDeepQueryData(): void
+    {
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events): void {
+            $events[] = $event;
+        });
+        $query = 'n' . str_repeat('[n]', 599) . '=leaf';
+        $result = $engine->deserialize($query, 'query_string', ['depth' => 600]);
+        self::assertInstanceOf(SerializationCompletedEvent::class, $events[1]);
+        self::assertSame($result, $events[1]->result->data);
+    }
+
+    #[Test]
+    public function anIrrelevantDepthParameterDoesNotChangeXmlObservations(): void
+    {
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events): void {
+            $events[] = $event;
+        });
+        self::assertSame(['a' => ['b' => 'v']], $engine->deserialize('<r><a><b>v</b></a></r>', 'xml', ['depth' => 1]));
+        self::assertInstanceOf(SerializationCompletedEvent::class, $events[1]);
+        self::assertSame(['a' => ['b' => 'v']], $events[1]->result->data);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function directResultConstructionRefusesNonFiniteWriteData(): void
+    {
+        $this->expectException(UnencodableDataException::class);
+        new SerializationResult(data: ['n' => INF], payload: '{}', format: 'json');
     }
 
     /**
@@ -131,6 +253,7 @@ final class SerializerEngineTest extends TestCase
      */
     #[Test]
     #[DataProvider('notPlainData')]
+    #[Group('fail-closed')]
     public function whatIsNotPlainDataIsRefusedWithItsPath(array $data, string $what): void
     {
         foreach (['json', 'xml', 'query_string'] as $format) {
@@ -144,6 +267,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aResourceIsRefused(): void
     {
         $stream = fopen('php://memory', 'r');
@@ -160,6 +284,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function nestingIsBoundedByTheDepth(): void
     {
         $engine = new SerializerEngine();
@@ -173,6 +298,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function theDefaultDepthIs512Levels(): void
     {
         $engine = new SerializerEngine();
@@ -182,6 +308,155 @@ final class SerializerEngineTest extends TestCase
         $this->expectExceptionMessage('cannot hold nesting deeper than the depth limit (512)');
 
         $engine->serialize(self::nested(513), 'json');
+    }
+
+    #[Test]
+    public function deepSerializableDataPreservesPropertyOrderAndReleasesAncestorIdentity(): void
+    {
+        $leaf = new Chain();
+        $leaf->name = 'tail';
+        $chain = $leaf;
+        for ($level = 1; $level < 511; ++$level) {
+            $link = new Chain();
+            $link->next = $chain;
+            $chain = $link;
+        }
+
+        $data = PlainData::of(data: ['chain' => $chain, 'sameLeaf' => $leaf], format: 'json', depth: 512);
+        /** @var mixed $node */
+        $node = $data['chain'];
+        for ($level = 1; $level < 511; ++$level) {
+            self::assertIsArray($node);
+            self::assertSame(['next', 'name'], array_keys($node));
+            self::assertSame('link', $node['name']);
+            $node = $node['next'];
+        }
+        self::assertSame(['next' => null, 'name' => 'tail'], $node);
+        self::assertSame(['next' => null, 'name' => 'tail'], $data['sameLeaf']);
+    }
+
+    #[Test]
+    public function configuredDeepPlainArraysRetainTheirExactLeaf(): void
+    {
+        $data = ['leaf' => Plan::Pro, -1 => 2, '01' => false];
+        for ($level = 1; $level < 1024; ++$level) {
+            $data = [0 => $data];
+        }
+
+        $plain = PlainData::of(data: $data, format: 'json', depth: 1024);
+        for ($level = 1; $level < 1024; ++$level) {
+            self::assertSame([0], array_keys($plain));
+            self::assertIsArray($plain[0]);
+            $plain = $plain[0];
+        }
+        self::assertSame(['leaf' => 'pro', -1 => 2, '01' => false], $plain);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function deepInvalidUtf8KeepsItsOriginalPathInTheEngine(): void
+    {
+        $data = ['bad' => "\xFF"];
+        for ($level = 1; $level < 512; ++$level) {
+            $data = [$data];
+        }
+        $path = str_repeat('0.', 511) . 'bad';
+        self::assertSame('prefix.' . $path, PlainData::firstInvalidUtf8(data: $data, path: 'prefix'));
+
+        try {
+            (new SerializerEngine())->serialize($data, 'json');
+            self::fail('Invalid UTF-8 was written.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame($path, $error->path);
+            self::assertInstanceOf(\JsonException::class, $error->getPrevious());
+        }
+    }
+
+    #[Test]
+    public function theFirstInvalidUtf8KeyFollowsInsertionOrder(): void
+    {
+        self::assertSame("first.\xFF", PlainData::firstInvalidUtf8(['first' => ["\xFF" => 'value'], 'later' => "\xFF"]));
+        self::assertSame('z', PlainData::firstInvalidUtf8(['z' => "\xFF", 'a' => "\xFF"]));
+        self::assertNull(PlainData::firstInvalidUtf8(['a' => ['é', '😀', null, 1]]));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function objectCycleIsRefusedBeforeTheSameBranchExceedsDepth(): void
+    {
+        $link = new Chain();
+        $link->next = $link;
+
+        try {
+            PlainData::of(data: ['link' => $link], format: 'json', depth: 2);
+            self::fail('A reference cycle was accepted.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('link.next', $error->path);
+            self::assertStringContainsString('a reference cycle', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    public function sharedObjectIdentityMayBeReusedAfterTraversingAnArray(): void
+    {
+        $leaf = new ArrayChain();
+        $root = new ArrayChain();
+        $root->children = [$leaf, [], $leaf];
+
+        self::assertSame(
+            ['root' => ['children' => [['children' => []], [], ['children' => []]]]],
+            PlainData::of(data: ['root' => $root], format: 'json', depth: 5),
+        );
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function closingAnArrayDoesNotReleaseTheOwningObjectIdentity(): void
+    {
+        $root = new ArrayChain();
+        $root->children = [[], $root];
+
+        try {
+            PlainData::of(data: ['root' => $root], format: 'json', depth: 4);
+            self::fail('An object cycle through an array was accepted.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('root.children.1', $error->path);
+            self::assertStringContainsString('a reference cycle', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function anArrayReferenceCycleReportsTheForbiddenDepthPath(): void
+    {
+        $loop = [];
+        $loop['self'] = &$loop;
+
+        try {
+            PlainData::of(data: $loop, format: 'json', depth: 4);
+            self::fail('A cyclic array was accepted.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('self.self.self.self', $error->path);
+            self::assertStringContainsString('nesting deeper than the depth limit (4)', $error->getMessage());
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function depthAndInsertionOrderKeepTheirFailurePrecedence(): void
+    {
+        foreach ([
+            [['z' => INF, 'a' => new stdClass()], 512, 'z', 'a float that is not finite'],
+            [['outer' => ['bad' => INF]], 1, 'outer', 'nesting deeper than the depth limit (1)'],
+        ] as [$data, $depth, $path, $reason]) {
+            try {
+                PlainData::of(data: $data, format: 'json', depth: $depth);
+                self::fail('Invalid plain data was accepted.');
+            } catch (UnencodableDataException $error) {
+                self::assertSame($path, $error->path);
+                self::assertStringContainsString($reason, $error->getMessage());
+            }
+        }
     }
 
     #[Test]
@@ -247,6 +522,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aFormatThatIsNotRegisteredFailsBeforeAnyEvent(): void
     {
         $events = 0;
@@ -258,7 +534,7 @@ final class SerializerEngineTest extends TestCase
             try {
                 $call();
                 self::fail('no exception');
-            } catch (InvalidFormatException $error) {
+            } catch (UnknownFormatException $error) {
                 self::assertSame('[SER_3502] No encoder is registered for the format "yaml".', $error->getMessage());
             }
         }
@@ -267,6 +543,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function dataThatIsNotPlainFailsBeforeAnyEvent(): void
     {
         $events = 0;
@@ -283,6 +560,7 @@ final class SerializerEngineTest extends TestCase
     }
 
     #[Test]
+    #[Group('fail-closed')]
     public function aFailingEncoderEmitsNoCompletion(): void
     {
         $events = [];
@@ -306,6 +584,71 @@ final class SerializerEngineTest extends TestCase
         self::assertSame('a.b.3', PlainData::join('a.b', 3));
         self::assertNull(PlainData::firstInvalidUtf8(['a' => ['b' => 'é', 1 => [2.5, null]]]));
         self::assertSame('a.1', PlainData::firstInvalidUtf8(['a' => ['ok', "\xFF"]]));
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function utf8DiagnosticRejectsReferenceCycleIndependentlyOfDepth(): void
+    {
+        $cycle = [];
+        $cycle['self'] = &$cycle;
+
+        try {
+            PlainData::firstInvalidUtf8(data: $cycle, depth: 2_147_483_647);
+            self::fail('A circular diagnostic input was accepted.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('self.self', $error->path);
+            self::assertNull($error->depth);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function utf8DiagnosticRejectsDepthBeforeDescending(): void
+    {
+        self::assertNull(PlainData::firstInvalidUtf8(data: ['a' => ['ok']], depth: 2));
+        self::assertSame('a.0', PlainData::firstInvalidUtf8(data: ['a' => ["\xFF"]], depth: 2));
+
+        try {
+            PlainData::firstInvalidUtf8(data: ['a' => ['b' => []]], path: 'root', depth: 2);
+            self::fail('The diagnostic exceeded its depth limit.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame('root.a.b', $error->path);
+            self::assertSame(2, $error->depth);
+        }
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function utf8DiagnosticUsesTheDefaultDepthAndCountsTheRoot(): void
+    {
+        self::assertNull(PlainData::firstInvalidUtf8(data: ['root' => 'valid'], depth: 1));
+        self::assertSame('root', PlainData::firstInvalidUtf8(data: ['root' => "\xFF"], depth: 1));
+        self::assertNull(PlainData::firstInvalidUtf8(self::nested(512)));
+        self::assertNull(PlainData::firstInvalidUtf8(data: self::nested(513), depth: 513));
+
+        try {
+            PlainData::firstInvalidUtf8(self::nested(513));
+            self::fail('The default diagnostic depth was not enforced.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame(512, $error->depth);
+        }
+
+        try {
+            PlainData::firstInvalidUtf8(data: [], depth: 0);
+            self::fail('A zero diagnostic depth was accepted.');
+        } catch (UnencodableDataException $error) {
+            self::assertSame(0, $error->depth);
+        }
+    }
+
+    #[Test]
+    public function utf8DiagnosticPermitsReferenceReuseAcrossSiblings(): void
+    {
+        $shared = ['text' => 'valid'];
+        $data = ['left' => &$shared, 'right' => &$shared, 'bad' => "\xFF"];
+
+        self::assertSame('bad', PlainData::firstInvalidUtf8($data));
     }
 
     /**

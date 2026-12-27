@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.10.3-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.10.3)
 
 Serializes to JSON, XML, CSV and query strings, refusing what a format cannot hold instead of dropping it.
 
@@ -287,6 +287,10 @@ $input = $serializer->hydrate($validatedArray, new CustomerInput());
   backed enum property takes the value of a case. XML, CSV and query
   strings read strings only, so their DTOs declare strings or convert
   first (kariricode/transformer).
+- A Runtime failure of the property change applier after the type check
+  throws `PropertyApplicationException` (SER_3524), retaining its cause;
+  it is not a client payload failure. Other hook exception families
+  propagate unchanged.
 - A nested DTO is filled when the target holds an instance of it; lists
   of DTOs stay arrays.
 - The target's declarations are read from its class, so it may be an
@@ -309,8 +313,14 @@ use KaririCode\Serializer\Core\SerializerEngine;
 $engine = new SerializerEngine(observer: static fn (object $event) => $dispatcher->dispatch($event));
 ```
 
-The completed event holds the data and the payload: log the format and
-`payloadSize()`, not the result.
+In 4.0.0, `SerializationResult::$data` is a detached plain-data snapshot,
+not the original caller array. Backed enums are represented by their
+values and `SerializableData` instances by their public-property maps.
+Changing an input reference, object, or copy of the result array cannot
+change the original result or its completion event. Deserialization keeps
+the returned array and decoder semantics; the completion event takes a
+detached snapshot of the decoded values. The completed event holds the
+snapshot and payload: log the format and `payloadSize()`, not the result.
 
 ## Integrations
 
@@ -351,16 +361,25 @@ declared one.
 
 ## Errors
 
+The 4.0.0 major line removes the legacy exception constructors
+and text factories; registry errors have distinct concrete types. See
+[ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) for the
+3.x migration.
+
 Every exception implements `SerializerException` and carries a code from
 SER 3500–3599:
 
 | Code | Exception | Family | Meaning |
 |---|---|---|---|
-| 3501–3504 | InvalidFormatException | Configuration | a format registered twice, unknown or unnamed; a parameter of the wrong type or value |
+| 3501 | DuplicateFormatException | Configuration | a format registered twice |
+| 3502 | UnknownFormatException | Configuration | no encoder registered for the format |
+| 3503 | InvalidFormatNameException | Configuration | an unnamed format |
+| 3504 | InvalidFormatException | Configuration | a parameter of the wrong type or value |
 | 3505 | InvalidAttributeException | Configuration | `#[Serialize]` with an empty name or invalid groups, two properties under one name, an object that declares nothing |
 | 3521 | UnencodableDataException | Validation | data the format cannot hold, with its path |
 | 3522 | MalformedPayloadException | Protocol | a payload that breaks its format's grammar |
 | 3523 | PayloadMismatchException | Validation | a payload value that does not fit its property |
+| 3524 | PropertyApplicationException | Runtime | a property applier fails after the value fits |
 | 3540 | ConfigurationException | Configuration | a container binding of the wrong type |
 | 3560 | UnsupportedInputException | Validation | a processor received the wrong type |
 
@@ -372,16 +391,28 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). Its quality record, measured on the CI run of the revision, is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality).
+The 4.0.0 release candidate declares KaririCode Specification 4.10.3,
+ARFA 1.3 level 1 and ASVS 5.0 level 2. The current
+[QD-V4103-COMPLIANCE](docs/quality/QD-V4103-COMPLIANCE.md) identifies the
+exact measured revision, independent security evidence, maintainer
+dispositions and remaining release-candidate verification. The admitted
+DevKit 1.14.0 embeds Specification 4.10.1; the separately verified
+4.10.3 rules differ only in the Parser-only historical transport,
+inapplicable to this package. Earlier records including
+[QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) remain available
+in [docs/quality](docs/quality). Publication is complete only after
+verification of the final exact candidate and signed tag.
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.10.3 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SER 3500–3599 |
 
 ### Quality gates
+
+Historical release evidence (3.3.0), not a verdict for subsequent candidates:
 
 | Gate | Result |
 |---|---|
@@ -397,13 +428,13 @@ The gates run through KaririCode Devkit (`kcode`); see
 
 ## Compatibility
 
-The 40 public types tagged `@api` are covered: within 3.x, a release does not remove or rename a type, a public method, a public property, a constant or an enum case, and does not change a signature in a way that breaks a caller (KaririCode Specification 4.8.1 §32.3). Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
+Types tagged `@api` are covered by the compatibility promise within each major version: releases neither remove or rename covered elements nor break their signatures or documented exception contracts (KaririCode Specification 4.10.3 §32.3). Types tagged `@internal` carry no compatibility promise; any `@experimental` type may change in a minor release with upgrade notes. [ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) describes the breaking changes in the 4.0.0 major line. Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
 
 ## Development
 
 The tools come from
 [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`); nothing
-is in `require-dev`.
+is in `require-dev`. Use the published admitted 1.14.0 artifact and verify its exact signed tag, source and build provenance as in the development workflow. The runtime lock and gate thresholds stay unchanged; the tool lock removes only the abandoned analyser (E-099).
 
 ```bash
 composer install   # the runtime dependencies

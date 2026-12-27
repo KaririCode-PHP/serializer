@@ -30,8 +30,12 @@ use DOMText;
  *
  * Example:
  *
- *     XmlTree::value($document->documentElement);
- *     // <root id="7"><tags><item>a</item></tags></root> gives ['@id' => '7', 'tags' => ['a']]
+ * ```php
+ * use KaririCode\Serializer\Core\XmlTree;
+ * $document = new DOMDocument();
+ * $document->loadXML('<root id="7"><tags><item>a</item></tags></root>');
+ * assert(XmlTree::value($document->documentElement) === ['@id' => '7', 'tags' => ['a']]);
+ * ```
  *
  * References: ADR-005; SPEC-002 §2.
  *

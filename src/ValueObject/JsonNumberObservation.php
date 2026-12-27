@@ -16,7 +16,16 @@ use KaririCode\Serializer\Core\ExactJsonNumber;
  * Preconditions: created by the strict reader with validated number bytes.
  * Thread-safety: immutable.
  * Side effects: none.
- * Example: \KaririCode\Serializer\Core\StrictJsonReader::readObserved('1.0', 3, 1)->numbers[0]->isInteger();
+ * Example:
+ *
+ * ```php
+ * use KaririCode\Serializer\Core\StrictJsonReader;
+ * use KaririCode\Serializer\ValueObject\JsonNumberObservation;
+ * $number = StrictJsonReader::readObserved('1.0', 3, 1)->numbers[0];
+ * assert($number instanceof JsonNumberObservation && $number->isInteger());
+ * assert($number->lexeme === '1.0' && $number->compareToInteger(1) === 0);
+ * ```
+ *
  * References: ADR-011 J-5 and J-7; SPEC-002 §5.1.
  *
  * @api

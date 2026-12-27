@@ -5,7 +5,6 @@ declare(strict_types=1);
 namespace KaririCode\Serializer\Exception;
 
 use KaririCode\Exception\ConfigurationException as ConfigurationBase;
-use KaririCode\Exception\ErrorCode;
 
 // ── Exception: InvalidAttributeException ─────────────────────────────
 // #[Serialize] is written down wrongly (code 3505).
@@ -26,7 +25,12 @@ use KaririCode\Exception\ErrorCode;
  *
  * Example:
  *
- *     throw InvalidAttributeException::duplicateName(Customer::class, 'email');
+ * ```php
+ * use KaririCode\Serializer\Exception\InvalidAttributeException;
+ * use KaririCode\Serializer\Exception\SerializerCode;
+ * $exception = InvalidAttributeException::duplicateName('Customer', 'email');
+ * assert($exception->errorCode === SerializerCode::InvalidAttribute);
+ * ```
  *
  * References: ADR-003; ADR-004.
  *
@@ -35,43 +39,35 @@ use KaririCode\Exception\ErrorCode;
 final class InvalidAttributeException extends ConfigurationBase implements SerializerException
 {
     /** The class whose #[Serialize] properties are wrong. */
-    public private(set) ?string $class = null;
+    public readonly ?string $class;
 
     /** The serialized name two properties share. */
-    public private(set) ?string $name = null;
+    public readonly ?string $name;
 
-    /**
-     * @deprecated 3.1.0 Private in 4.0.0: build it through its named constructors (Specification 4.8.1 §8.4; ADR-009).
-     */
-    public function __construct(ErrorCode $errorCode, string $message, ?\Throwable $previous = null)
+    private function __construct(string $message, ?string $class = null, ?string $name = null)
     {
-        parent::__construct(errorCode: $errorCode, message: $message, previous: $previous);
+        parent::__construct(errorCode: SerializerCode::InvalidAttribute, message: $message);
+        $this->class = $class;
+        $this->name = $name;
     }
 
     public static function emptyName(): self
     {
-        return new self(SerializerCode::InvalidAttribute, '#[Serialize] names a property with an empty string; leave name out to use the property name.');
+        return new self(message: '#[Serialize] names a property with an empty string; leave name out to use the property name.');
     }
 
     public static function invalidGroups(): self
     {
-        return new self(SerializerCode::InvalidAttribute, 'The groups of #[Serialize] are a list of non-empty strings.');
+        return new self(message: 'The groups of #[Serialize] are a list of non-empty strings.');
     }
 
     public static function undeclared(string $class): self
     {
-        $undeclared = new self(SerializerCode::InvalidAttribute, self::quote($class) . ' declares no #[Serialize] property, so there is nothing to serialize or set.');
-        $undeclared->class = $class;
-
-        return $undeclared;
+        return new self(message: self::quote($class) . ' declares no #[Serialize] property, so there is nothing to serialize or set.', class: $class);
     }
 
     public static function duplicateName(string $class, string $name): self
     {
-        $duplicate = new self(SerializerCode::InvalidAttribute, 'Two properties of ' . self::quote($class) . ' are serialized as ' . self::quote($name) . '.');
-        $duplicate->class = $class;
-        $duplicate->name = $name;
-
-        return $duplicate;
+        return new self(message: 'Two properties of ' . self::quote($class) . ' are serialized as ' . self::quote($name) . '.', class: $class, name: $name);
     }
 }
