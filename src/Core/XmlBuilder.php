@@ -73,9 +73,17 @@ final class XmlBuilder
             $at = PlainData::join($path, $key);
             /** @var mixed $value Psalm reports MixedAssignment for narrowed mixed values (E-077) */
             $value = $data[$key];
-            $child = self::write(element: $element, key: $key, value: $value, where: [$at, $format]);
+            if ($key === '#') {
+                $element->appendChild(self::document($element)->createTextNode(self::text(value: $value, path: $at, format: $format)));
+                continue;
+            }
+            if (is_string($key) && str_starts_with($key, '@')) {
+                self::attribute(element: $element, name: substr($key, 1), value: $value, where: [$at, $format]);
+                continue;
+            }
 
-            if ($child === null || !is_array($value)) {
+            $child = self::child(element: $element, name: is_int($key) ? 'item' : $key, value: $value, where: [$at, $format]);
+            if (!is_array($value)) {
                 continue;
             }
 
@@ -87,20 +95,6 @@ final class XmlBuilder
             $cursor = 0;
             $path = $at;
         }
-    }
-
-    /** @param array{string, string} $where */
-    private static function write(DOMElement $element, int|string $key, mixed $value, array $where): ?DOMElement
-    {
-        if ($key === '#') {
-            $element->appendChild(self::document($element)->createTextNode(self::text(value: $value, path: $where[0], format: $where[1])));
-        } elseif (is_string($key) && str_starts_with($key, '@')) {
-            self::attribute(element: $element, name: substr($key, 1), value: $value, where: $where);
-        } else {
-            return self::child(element: $element, name: is_int($key) ? 'item' : $key, value: $value, where: $where);
-        }
-
-        return null;
     }
 
     /**

@@ -313,8 +313,14 @@ use KaririCode\Serializer\Core\SerializerEngine;
 $engine = new SerializerEngine(observer: static fn (object $event) => $dispatcher->dispatch($event));
 ```
 
-The completed event holds the data and the payload: log the format and
-`payloadSize()`, not the result.
+In 4.0.0, `SerializationResult::$data` is a detached plain-data snapshot,
+not the original caller array. Backed enums are represented by their
+values and `SerializableData` instances by their public-property maps.
+Changing an input reference, object, or copy of the result array cannot
+change the original result or its completion event. Deserialization keeps
+the returned array and decoder semantics; the completion event takes a
+detached snapshot of the decoded values. The completed event holds the
+snapshot and payload: log the format and `payloadSize()`, not the result.
 
 ## Integrations
 

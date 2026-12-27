@@ -37,17 +37,18 @@ src/
 serialize(data, format, parameters)
   ├── format ??= configuration->defaultFormat; encoder = registry->resolve(format)   (UnknownFormatException)
   ├── context = FormatContext(format, [pretty from configuration] + parameters)
-  ├── plain = PlainData::of(data, format, depth)                                    (UnencodableDataException)
+  ├── snapshot = PlainDataSnapshot::writing(data, format, depth)                     (UnencodableDataException)
   ├── SerializationStartedEvent(format, Operation::Serialize) ─► observer
-  ├── payload = encoder->encode(plain, context)                                     (UnencodableDataException)
-  ├── SerializationResult(data, payload, format)
+  ├── payload = encoder->encode(snapshot.data, context)                              (UnencodableDataException)
+  ├── SerializationResult(snapshot, payload, format)
   └── SerializationCompletedEvent(result, Operation::Serialize, durationMs) ─► observer
 
 deserialize(payload, format, parameters)
   ├── encoder = registry->resolve(format ?? defaultFormat)
   ├── SerializationStartedEvent(format, Operation::Deserialize) ─► observer
   ├── data = encoder->decode(payload, FormatContext(format, parameters))             (MalformedPayloadException)
-  └── SerializationCompletedEvent(SerializationResult(data, payload, format), Operation::Deserialize, durationMs) ─► observer
+  └── if observer exists: snapshot = PlainDataSnapshot::decoded(data, format, depth)
+      SerializationCompletedEvent(SerializationResult(snapshot, payload, format), Operation::Deserialize, durationMs) ─► observer
 ```
 
 ## 3. Encoders and Plain Data
@@ -129,9 +130,22 @@ call's parameters over it.
 ## 6. Results, Configuration and Events
 
 `SerializationResult(data, payload, format)`, with `payloadSize()` in
-bytes. `serialize()` returns it with the data as given; the completed
-event of `deserialize()` carries it with the payload read and the array
-returned.
+bytes. The 4.0.0 maintainer-approved snapshot refinement (2026-12-27)
+requires a detached, normalized view rather than the caller's original
+data. `serialize()` normalizes once before the started event, writes
+that snapshot and returns the same result object delivered in its
+completed event. Backed enums and SerializableData maps follow §3.
+Caller-held references and mutable objects cannot change it later.
+
+Direct result construction from an array applies the same writing
+normalization and checks, with an optional explicit depth. A validated
+PlainDataSnapshot may be supplied instead to avoid redundant conversion.
+The completed event of `deserialize()` snapshots the decoded values only
+when an observer exists, preserving the actual returned array and scalar
+semantics, including non-finite numbers produced by legacy non-strict
+JSON decoding. The read snapshot permits at least 512 levels and any
+valid larger configured depth; this does not lower a decoder's own
+bound or change its successful return value.
 
 `SerializerConfiguration(defaultFormat: 'json', prettyPrint: false)`:
 the format of calls that pass none, and `pretty` by default for

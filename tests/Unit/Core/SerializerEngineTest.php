@@ -6,6 +6,8 @@ namespace KaririCode\Serializer\Tests\Unit\Core;
 
 use DateTimeImmutable;
 use KaririCode\Serializer\Configuration\SerializerConfiguration;
+use KaririCode\Serializer\Contract\Encoder;
+use KaririCode\Serializer\Contract\SerializationContext;
 use KaririCode\Serializer\Core\FormatContext;
 use KaririCode\Serializer\Core\InMemoryEncoderRegistry;
 use KaririCode\Serializer\Core\PlainData;
@@ -23,6 +25,7 @@ use KaririCode\Serializer\Tests\Support\Level;
 use KaririCode\Serializer\Tests\Support\Money;
 use KaririCode\Serializer\Tests\Support\Plan;
 use KaririCode\Serializer\Tests\Support\Suit;
+use KaririCode\Serializer\ValueObject\PlainDataSnapshot;
 use PHPUnit\Framework\Attributes\CoversClass;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\Attributes\Group;
@@ -36,6 +39,7 @@ use stdClass;
 
 #[CoversClass(SerializerEngine::class)]
 #[CoversClass(PlainData::class)]
+#[CoversClass(PlainDataSnapshot::class)]
 #[CoversClass(FormatContext::class)]
 #[CoversClass(SerializationResult::class)]
 #[CoversClass(SerializerConfiguration::class)]
@@ -86,11 +90,126 @@ final class SerializerEngineTest extends TestCase
         $data = ['plan' => Plan::Pro, 'name' => 'Ana'];
         $result = (new SerializerEngine())->serialize($data, 'json');
 
-        self::assertSame($data, $result->data);
+        self::assertSame(['plan' => 'pro', 'name' => 'Ana'], $result->data);
         self::assertSame('{"plan":"pro","name":"Ana"}', $result->payload);
         self::assertSame('json', $result->format);
         self::assertSame(27, $result->payloadSize());
         self::assertSame(2, (new SerializationResult(data: [], payload: 'é', format: 'x'))->payloadSize());
+    }
+
+    #[Test]
+    public function theResultSnapshotsAliasesAndObjectsBeforeTheStartedEvent(): void
+    {
+        $name = 'before';
+        $chain = new Chain();
+        $data = ['name' => &$name, 'plan' => Plan::Pro, 'object' => $chain];
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events, &$name, $chain): void {
+            $events[] = $event;
+            $name = 'after';
+            $chain->name = 'changed';
+        });
+
+        $result = $engine->serialize($data, 'json');
+        $expected = ['name' => 'before', 'plan' => 'pro', 'object' => ['next' => null, 'name' => 'link']];
+        self::assertSame($expected, $result->data);
+        self::assertSame('{"name":"before","plan":"pro","object":{"next":null,"name":"link"}}', $result->payload);
+        self::assertInstanceOf(SerializationCompletedEvent::class, $events[1]);
+        self::assertSame($result, $events[1]->result);
+        $name = 'still later';
+        $chain->name = 'still later';
+        self::assertSame($expected, $result->data);
+    }
+
+    #[Test]
+    public function directlyConstructedResultsSnapshotPlainData(): void
+    {
+        $name = 'first';
+        $chain = new Chain();
+        $result = new SerializationResult(data: ['name' => &$name, 'plan' => Plan::Pro, 'object' => $chain], payload: '{}', format: 'json');
+        $name = 'second';
+        $chain->name = 'changed';
+        $copy = $result->data;
+        $copy['name'] = 'modified copy';
+        self::assertNotSame($copy, $result->data);
+        self::assertSame(['name' => 'first', 'plan' => 'pro', 'object' => ['next' => null, 'name' => 'link']], $result->data);
+    }
+
+    #[Test]
+    public function theDeserializationEventSnapshotsDecoderAliasesWithoutChangingTheReturnValue(): void
+    {
+        $original = 'first';
+        $registry = new InMemoryEncoderRegistry();
+        $registry->register(new readonly class (['name' => &$original]) implements Encoder {
+            /** @param array<array-key, mixed> $data */
+            public function __construct(private array $data) {}
+            public function format(): string
+            {
+                return 'test';
+            }
+            public function encode(array $data, SerializationContext $context): string
+            {
+                return '';
+            }
+            public function decode(string $payload, SerializationContext $context): array
+            {
+                return $this->data;
+            }
+        });
+        $events = [];
+        $engine = new SerializerEngine(registry: $registry, observer: static function (object $event) use (&$events): void {
+            $events[] = $event;
+        });
+        $decoded = $engine->deserialize('unused', 'test');
+        $original = 'second';
+        self::assertSame(['name' => 'second'], $decoded);
+        self::assertInstanceOf(SerializationCompletedEvent::class, $events[1]);
+        self::assertSame(['name' => 'first'], $events[1]->result->data);
+    }
+
+    #[Test]
+    public function anObserverDoesNotChangeNonstrictJsonNumericDecoding(): void
+    {
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events): void {
+            $events[] = $event;
+        });
+        self::assertSame(['n' => INF], $engine->deserialize('{"n":1e400}', 'json'));
+        self::assertInstanceOf(SerializationCompletedEvent::class, $events[1]);
+        self::assertSame(['n' => INF], $events[1]->result->data);
+    }
+
+    #[Test]
+    public function aDeserializationObserverAcceptsConfiguredDeepQueryData(): void
+    {
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events): void {
+            $events[] = $event;
+        });
+        $query = 'n' . str_repeat('[n]', 599) . '=leaf';
+        $result = $engine->deserialize($query, 'query_string', ['depth' => 600]);
+        self::assertInstanceOf(SerializationCompletedEvent::class, $events[1]);
+        self::assertSame($result, $events[1]->result->data);
+    }
+
+    #[Test]
+    public function anIrrelevantDepthParameterDoesNotChangeXmlObservations(): void
+    {
+        $events = [];
+        $engine = new SerializerEngine(observer: static function (object $event) use (&$events): void {
+            $events[] = $event;
+        });
+        self::assertSame(['a' => ['b' => 'v']], $engine->deserialize('<r><a><b>v</b></a></r>', 'xml', ['depth' => 1]));
+        self::assertInstanceOf(SerializationCompletedEvent::class, $events[1]);
+        self::assertSame(['a' => ['b' => 'v']], $events[1]->result->data);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function directResultConstructionRefusesNonFiniteWriteData(): void
+    {
+        $this->expectException(UnencodableDataException::class);
+        new SerializationResult(data: ['n' => INF], payload: '{}', format: 'json');
     }
 
     /**

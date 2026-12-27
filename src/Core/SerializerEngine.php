@@ -11,6 +11,7 @@ use KaririCode\Serializer\Event\Operation;
 use KaririCode\Serializer\Event\SerializationCompletedEvent;
 use KaririCode\Serializer\Event\SerializationStartedEvent;
 use KaririCode\Serializer\Core\Result\SerializationResult;
+use KaririCode\Serializer\ValueObject\PlainDataSnapshot;
 
 // ── Core: SerializerEngine ───────────────────────────────────────────
 // Writes data as a payload of a format and reads payloads back.
@@ -73,11 +74,13 @@ final readonly class SerializerEngine
         $encoder = $this->registry->resolve($format);
         $defaults = $this->configuration->prettyPrint ? ['pretty' => true] : [];
         $context = new FormatContext(format: $format, parameters: [...$defaults, ...$parameters]);
-        $plain = PlainData::of(data: $data, format: $format, depth: $context->intParameter(name: 'depth', default: 512, minimum: 1, maximum: 2_147_483_647));
+        $snapshot = PlainDataSnapshot::writing(data: $data, format: $format, depth: $context->intParameter(name: 'depth', default: 512, minimum: 1, maximum: 2_147_483_647));
 
-        $startedAt = $this->start($format, Operation::Serialize);
-        $result = new SerializationResult(data: $data, payload: $encoder->encode($plain, $context), format: $format);
-        $this->complete(result: $result, operation: Operation::Serialize, startedAt: $startedAt);
+        $startedAt = $this->observer === null ? 0 : $this->start($format, Operation::Serialize);
+        $result = new SerializationResult(data: $snapshot, payload: $encoder->encode($snapshot->data, $context), format: $format);
+        if ($this->observer !== null) {
+            $this->complete(result: $result, operation: Operation::Serialize, startedAt: $startedAt);
+        }
 
         return $result;
     }
@@ -92,11 +95,19 @@ final readonly class SerializerEngine
         $format ??= $this->configuration->defaultFormat;
         $encoder = $this->registry->resolve($format);
 
-        $startedAt = $this->start($format, Operation::Deserialize);
+        $startedAt = $this->observer === null ? 0 : $this->start($format, Operation::Deserialize);
         $data = $encoder->decode($payload, new FormatContext(format: $format, parameters: $parameters));
-        $this->complete(result: new SerializationResult(data: $data, payload: $payload, format: $format), operation: Operation::Deserialize, startedAt: $startedAt);
+        if ($this->observer !== null) {
+            $snapshot = PlainDataSnapshot::decoded(data: $data, format: $format, depth: self::snapshotDepth($parameters['depth'] ?? null));
+            $this->complete(result: new SerializationResult(data: $snapshot, payload: $payload, format: $format), operation: Operation::Deserialize, startedAt: $startedAt);
+        }
 
         return $data;
+    }
+
+    private static function snapshotDepth(mixed $depth): int
+    {
+        return is_int($depth) && $depth > 512 && $depth <= 2_147_483_647 ? $depth : 512;
     }
 
     private function start(string $format, Operation $operation): int

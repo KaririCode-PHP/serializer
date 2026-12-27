@@ -4,17 +4,20 @@ declare(strict_types=1);
 
 namespace KaririCode\Serializer\Core\Result;
 
+use KaririCode\Serializer\ValueObject\PlainDataSnapshot;
+
 // ── Result: SerializationResult ──────────────────────────────────────
 // The data and the payload of one call, with the format between them.
 // ─────────────────────────────────────────────────────────────────────
 
 /**
  * Pairs the data and the payload of a serialization or deserialization:
- * serialize() returns it with the data it was given and the text it
- * wrote; the completion event of deserialize() carries it with the text
- * it read and the data it returned.
+ * serialize() returns it with the detached normalized data it handed to
+ * the encoder and the text it wrote; the completion event of deserialize()
+ * carries it with the text read and a detached snapshot of decoded values.
  *
- * Preconditions: built by the engine.
+ * Preconditions: data is either validated PlainDataSnapshot or an input
+ * array to be normalized under the writing depth and finite-value rules.
  *
  * Thread-safety: immutable.
  *
@@ -36,14 +39,18 @@ namespace KaririCode\Serializer\Core\Result;
  */
 final readonly class SerializationResult
 {
-    /**
-     * @param array<array-key, mixed> $data
-     */
+    /** @var array<array-key, mixed> */
+    public array $data;
+
+    /** @param array<array-key, mixed>|PlainDataSnapshot $data */
     public function __construct(
-        public array $data,
+        array|PlainDataSnapshot $data,
         public string $payload,
         public string $format,
-    ) {}
+        int $depth = 512,
+    ) {
+        $this->data = ($data instanceof PlainDataSnapshot ? $data : PlainDataSnapshot::writing(data: $data, format: $format, depth: $depth))->data;
+    }
 
     public function payloadSize(): int
     {

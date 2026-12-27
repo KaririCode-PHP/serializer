@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.0.0] - 2026-12-27
+
 ### Engineering
 
 - Adopt admitted DevKit 1.14.0 and its first-party cognitive-complexity
@@ -29,7 +31,14 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   Distinguish native recursion, depth and other encoding failures from UTF-8
   errors; preserve the native cause without attempting an unrelated walk.
 
-### Breaking changes (4.0.0 candidate)
+### Breaking changes
+
+- SerializationResult data now contains the detached normalized plain-data
+  snapshot used by the encoder, rather than caller-owned references or
+  objects. Backed enums become their values and SerializableData objects
+  become their public-property maps. Completion events share the same
+  immutable result, and deserialization observers snapshot decoded data
+  without changing the returned array.
 
 - Complete the ADR-009 migration (ADR-012): private fixed-code exception
   constructors and removal of three deprecated free-text factories. Split

@@ -11,6 +11,47 @@ SER_3524. The candidate is not yet a released artifact. The six-provider
 scan is passing, but the [ASVS level 2 disposition](ASVS-V5-L2-DISPOSITION.md)
 contains one unresolved maintenance control and the independent reviews remain open.
 
+## Successive 4.0 engineering corrections (2026-12-27)
+
+The independently fetched DevKit migration revision
+`70908c9df5fa2c125953ad9981cb97529de5f42d` passed
+[ordinary CI 52024484033](https://github.com/KaririCode-PHP/serializer/actions/runs/52024484033)
+and [owner G6 52026464759](https://github.com/KaririCode-PHP/serializer/actions/runs/52026464759)
+under verified DevKit 1.14.0. The latter's source archive SHA-256 is
+`f78d16a73ae28dd38f74a1bc15bb73efb306c8f81f2e108540494fd93a2c828b`,
+artifact 17942677173, canonical receipt SHA-256
+`0d45d491d0f90983bec125be42ecf9faca3781ce48702a3db5cf310f5d276a56`;
+all six providers completed with zero findings, 185 fail-closed tests /
+481 assertions, and independent PHAR recomputation returned valid and pass.
+The abandoned-package lock entry is gone, without other package upgrades.
+
+The subsequent independent review reproduced legal-depth XML and query
+writes failing with Xdebug's raw nesting Error. Corrected revision
+`06c8659c546830d02a2cfc66015ee05630b200bd` replaces recursive write
+traversals with unfinished-container stacks and shares active-array
+reference tracking with UTF-8 diagnostics. Eight focused controls passed
+(real PHP 8.4.29 / Xdebug 3.4.5, max nesting 512), including depth 512,
+depth 513 rejection, direct cycle refusal and shared-reference reuse.
+Independent native differential outputs and refusal diagnostics matched
+for all 12,000 cases, SHA-256
+`ad19aa6405f06fc0186a066ccd2d20d146aa9618a02881c4390f479ff751a045`.
+The full Xdebug suite passed 785 tests / 32,229 assertions; 1,119/1,121
+lines and 972/1,008 branches covered. The unchanged configured
+instruction lane passed (OPcache +0.2661%, JIT -3.5342%, 1% tolerance).
+Those results belong to that exact revision, not the later snapshot
+refinement.
+
+The maintainer subsequently approved normalizing result data to detached
+plain data before observer dispatch (ADR-006, SPEC-001 §6). The candidate
+adds a typed snapshot with one writing normalization, retaining direct
+array-based result construction and preserving decoded values and event
+identity. When no observer exists, the engine avoids unnecessary event
+clock and result work. The initial typed implementation missed the
+OPcache budget and was rejected; the optimized implementation passes
+the unchanged formal lane in local trial. Exact final commit controls
+and refreshed G6 remain mandatory. Human C1–C5/no-P0 acceptance remains
+open.
+
 ## Earlier 4.0.0 candidate evidence
 
 Measured local runtime revision:

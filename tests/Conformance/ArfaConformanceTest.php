@@ -89,6 +89,7 @@ final class ArfaConformanceTest extends TestCase
         'Event/SerializationCompletedEvent.php', 'Event/SerializationStartedEvent.php',
         'Core/Result/SerializationResult.php',
         'ValueObject/JsonObject.php',
+        'ValueObject/PlainDataSnapshot.php',
     ];
 
     /** Where each kariricode/contract and kariricode/exception namespace may be imported (§31). */
@@ -271,7 +272,7 @@ final class ArfaConformanceTest extends TestCase
             self::assertTrue($type->isFinal() && $type->isReadOnly(), $relative);
         }
 
-        self::assertCount(7, self::VALUE_TYPES);
+        self::assertCount(8, self::VALUE_TYPES);
     }
 
     #[Test]

@@ -95,7 +95,13 @@ final readonly class QueryStringEncoder implements Encoder
 
             $key = $keys[$cursor++];
             $at = PlainData::join($path, $key);
-            $full = self::name(key: $key, name: $name, path: $at, format: $format);
+            $keyText = (string) $key;
+            if ($keyText === '' || strpbrk($keyText, '[]') !== false) {
+                throw UnencodableDataException::queryKeyAmbiguous(format: $format, path: $at);
+            }
+
+            $encoded = rawurlencode($keyText);
+            $full = $name === '' ? $encoded : $name . '%5B' . $encoded . '%5D';
             /** @var mixed $value Psalm reports MixedAssignment for narrowed mixed values (E-077) */
             $value = $data[$key];
             if (!is_array($value)) {
@@ -116,14 +122,5 @@ final readonly class QueryStringEncoder implements Encoder
             $name = $full;
             $path = $at;
         }
-    }
-
-    private static function name(int|string $key, string $name, string $path, string $format): string
-    {
-        if (is_string($key) && ($key === '' || strpbrk($key, '[]') !== false)) {
-            throw UnencodableDataException::queryKeyAmbiguous(format: $format, path: $path);
-        }
-
-        return $name === '' ? rawurlencode((string) $key) : $name . '%5B' . rawurlencode((string) $key) . '%5D';
     }
 }

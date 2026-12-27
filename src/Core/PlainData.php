@@ -52,6 +52,28 @@ final class PlainData
      */
     public static function of(array $data, string $format, int $depth): array
     {
+        return self::normalize(data: $data, format: $format, depth: $depth, decoded: false);
+    }
+
+    /**
+     * Copies a decoder's result without changing its scalar values. In
+     * particular, a non-strict JSON decoder can return a non-finite float.
+     * This is a read snapshot, never the checked input to an encoder.
+     *
+     * @param array<array-key, mixed> $data
+     * @return array<array-key, mixed>
+     */
+    public static function decoded(array $data, string $format, int $depth): array
+    {
+        return self::normalize(data: $data, format: $format, depth: $depth, decoded: true);
+    }
+
+    /**
+     * @param array<array-key, mixed> $data
+     * @return array<array-key, mixed>
+     */
+    private static function normalize(array $data, string $format, int $depth, bool $decoded): array
+    {
         self::assertDepth(format: $format, path: '', depth: $depth, level: 1);
 
         /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, array<array-key, mixed>, ?int, array-key}> $parents */
@@ -80,7 +102,7 @@ final class PlainData
             /** @var mixed $item Psalm reports MixedAssignment for narrowed mixed values (E-077) */
             $item = $data[$key];
             if ($item === null || is_scalar($item)) {
-                if (is_float($item) && !is_finite($item)) {
+                if (is_float($item) && !is_finite($item) && !$decoded) {
                     throw UnencodableDataException::floatNotFinite(format: $format, path: self::join($path, $key));
                 }
 
