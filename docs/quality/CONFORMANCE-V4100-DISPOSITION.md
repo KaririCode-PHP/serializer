@@ -81,3 +81,20 @@ whole-candidate no-P0 verdict.
 G5: the rule-by-rule engineering disposition above is submitted for
 independent acceptance. Known open supply-chain and applicability issues
 remain in the ASVS record. None of these statements authorizes release.
+
+
+## 4.0.0 maintainer disposition (2026-12-27)
+
+On exact measured runtime `698203e`, the signed Specification 4.10.3
+applicable rule inventory was compared with the admitted DevKit 1.14.0
+embedded 4.10.1 rules: the only difference was the Parser-specific
+closed E-100 historical transport. No new Serializer exception is
+introduced. The current 248-method complexity reports zero accepted
+breaches and the 55-file algorithmic audit reports zero findings.
+Current conformance, documentation, immutable snapshot and legal-depth
+fail-closed suites all passed, with full local review and independent
+G6 evidence in [QD-V4103-COMPLIANCE](QD-V4103-COMPLIANCE.md).
+The maintainer accepted G2 content criteria, the no-P0 G3 disposition,
+and the independently reviewed G5 rule/applicability dispositions.
+This is a human review disposition, not an automated score. A changed
+candidate must still undergo exact applicable verification.

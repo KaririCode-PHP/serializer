@@ -31,6 +31,27 @@ abandoned-package maintenance blocker in that lock, not the need for
 exact-candidate security evidence on subsequent changes. The historical
 dispositions below remain scoped to cc92f09.
 
+## 4.0.0 measured candidate review (2026-12-27)
+
+For exact runtime `698203e`, the [current quality record](QD-V4103-COMPLIANCE.md)
+links the independently verified ecosystem owner G6 evidence. Both
+locked Composer providers, both OpenGrep providers, Gitleaks and
+Psalm taint completed with zero findings. The fail-closed suite passed
+190 tests / 490 assertions and the original toolchain maintenance
+finding is resolved: DevKit 1.14.0 removes the abandoned analyser,
+retains all other locked package versions and references, and preserves
+the numerical 1.3.0 cognitive reference. The current component-scoped
+disposition of 15.1.2 is PASS, not a waiver. The 253 applicable level
+1/2 entries are now reviewed as 31 component PASS and 222
+NOT_APPLICABLE; none is blocked for the measured runtime. The owner
+approved the independent scopes and dispositions on 2026-12-27.
+The new depth-safe write and detached result/event controls reinforce
+the previously documented 1.4.1, 15.2.2 and 16.5.3 evidence without
+changing applicability. This is not a claim about a consuming
+deployment and does not transfer the exact G6 verdict to a later
+metadata or source revision. The historical table below records its
+original measured scope.
+
 ## Applicable controls
 
 | ASVS | Level | Disposition | Evidence and scope |

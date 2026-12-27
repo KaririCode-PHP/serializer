@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.8.1-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.8.1)
+[![Spec](https://img.shields.io/badge/Spec-4.10.3-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.10.3)
 
 Serializes to JSON, XML, CSV and query strings, refusing what a format cannot hold instead of dropping it.
 
@@ -361,7 +361,7 @@ declared one.
 
 ## Errors
 
-The unreleased 4.0.0 candidate removes the legacy exception constructors
+The 4.0.0 major line removes the legacy exception constructors
 and text factories; registry errors have distinct concrete types. See
 [ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) for the
 3.x migration.
@@ -391,11 +391,21 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 
 ## Conformance
 
-This revision declares KaririCode Specification 4.8.1, ARFA 1.3 level 1 and ASVS 5.0 level 2 (`composer.json`, `extra.kariricode`). The quality record of the prior released 3.3.0 revision is [QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md); the records of earlier versions stay in [docs/quality](docs/quality). The [draft quality record against Specification 4.10.0](docs/quality/QD-V4100-COMPLIANCE.md) lists measured candidate results and unresolved admission gates; it is not a release certificate. The declaration remains unchanged while the current development target is [Specification 4.10.1](https://github.com/KaririCode-PHP/specification/tree/365d2b1a5f37f0fce8b7a4ce09591a8107ae6b1e). Adopting the admitted DevKit 1.14.0 does not establish admission of this candidate. Measured performance, owner G6 policy and applicable current conformance evidence remain required.
+The 4.0.0 release candidate declares KaririCode Specification 4.10.3,
+ARFA 1.3 level 1 and ASVS 5.0 level 2. The current
+[QD-V4103-COMPLIANCE](docs/quality/QD-V4103-COMPLIANCE.md) identifies the
+exact measured revision, independent security evidence, maintainer
+dispositions and remaining release-candidate verification. The admitted
+DevKit 1.14.0 embeds Specification 4.10.1; the separately verified
+4.10.3 rules differ only in the Parser-only historical transport,
+inapplicable to this package. Earlier records including
+[QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) remain available
+in [docs/quality](docs/quality). Publication is complete only after
+verification of the final exact candidate and signed tag.
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.8.1 |
+| KaririCode Specification | 4.10.3 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SER 3500–3599 |
@@ -418,7 +428,7 @@ The gates run through KaririCode Devkit (`kcode`); see
 
 ## Compatibility
 
-Types tagged `@api` are covered by the compatibility promise within each major version: releases neither remove or rename covered elements nor break their signatures or documented exception contracts (KaririCode Specification 4.10.0 §32.3). Types tagged `@internal` carry no compatibility promise; any `@experimental` type may change in a minor release with upgrade notes. [ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) describes the breaking changes in the unreleased 4.0.0 candidate. Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
+Types tagged `@api` are covered by the compatibility promise within each major version: releases neither remove or rename covered elements nor break their signatures or documented exception contracts (KaririCode Specification 4.10.3 §32.3). Types tagged `@internal` carry no compatibility promise; any `@experimental` type may change in a minor release with upgrade notes. [ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) describes the breaking changes in the 4.0.0 major line. Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
 
 ## Development
 

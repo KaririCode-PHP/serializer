@@ -54,8 +54,11 @@ safe serialized form, replacing `jsonSerialize()` and `toArray()`.
    strings: null as empty, booleans as `true` and `false`, floats with
    `var_export()` (the shortest form that reads back as the same float,
    `.0` when integral), strings unchanged.
-5. `SerializationResult` holds the data as given (`data`), the payload
-   and the format, in both directions; decoding returns arrays only.
+5. `SerializationResult` originally held the data as given, payload and
+   format. The maintainer-approved 4.0.0 refinement in ADR-006 and
+   SPEC-001 §6 replaces caller-owned aliases with a detached normalized
+   writing snapshot and detached decoded completion snapshot; decoding
+   still returns arrays only.
 
 ## Consequences
 
