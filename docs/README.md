@@ -47,3 +47,4 @@ kariricode/contract container ─► SerializerServiceProvider: registry, engine
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 3.3.0 against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results of 3.0.0 against Specification 4.6 |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |
+| [Canonical JSON cursor performance study](quality/CANONICAL-JSON-PERFORMANCE-STUDY.md) | Candidate-only supplemental measurement for issue 21 |
