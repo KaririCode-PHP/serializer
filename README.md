@@ -101,8 +101,11 @@ Contract inspection ports, and the Framework is optional.
 
 PHP `^8.4` with `ext-dom`, `ext-libxml`, and `ext-mbstring` (PHP 8.4 and
 8.5 are the tested versions). Composer resolves `kariricode/contract` ^2.16
-and `kariricode/exception` ^2.1.10 or ^3.0. No framework or DevKit dependency is
-required at application runtime.
+and `kariricode/exception` ^2.1.10 or ^3.0. The committed development lock
+uses Exception 3.0.1. Exception 2.x is no longer maintained upstream; the
+existing range is retained for compatibility only. New applications should
+resolve the maintained 3.x line. No framework or DevKit dependency is required
+at application runtime.
 
 ## Installation
 
