@@ -13,6 +13,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   a worker for minutes.
 - XML: reading a document that repeats an element takes time in line with the
   number of elements, not with its square.
+- All formats, `CanonicalJson` and `PlainData`: a long key that holds many
+  values no longer costs its length once per value. Data of 1 MB in this shape
+  took 8 to 17 seconds, also when reading with an observer.
 - Query strings: a name with a very large number of brackets is refused as too
   deep. Before, it could become one flat key.
 

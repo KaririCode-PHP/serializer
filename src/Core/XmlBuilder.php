@@ -52,9 +52,10 @@ final class XmlBuilder
      */
     public static function fill(DOMElement $element, array $data, string $path, string $format): void
     {
-        /** @var list<array{DOMElement, array<array-key, mixed>, list<array-key>, int, string, ?string}> $parents */
+        /** @var list<array{DOMElement, array<array-key, mixed>, list<array-key>, int, ?string}> $parents */
         $parents = [];
         $references = new ActiveArrayReferences();
+        $at = new KeyPath($path);
         $keys = array_keys($data);
         $cursor = 0;
 
@@ -64,36 +65,37 @@ final class XmlBuilder
                     return;
                 }
 
-                [$element, $data, $keys, $cursor, $path, $owner] = array_pop($parents);
+                [$element, $data, $keys, $cursor, $owner] = array_pop($parents);
                 $references->release($owner);
+                $at->leave();
                 continue;
             }
 
             $key = $keys[$cursor++];
-            $at = PlainData::join($path, $key);
+            $where = [$at, $key, $format];
             /** @var mixed $value Psalm reports MixedAssignment for narrowed mixed values (E-077) */
             $value = $data[$key];
             if ($key === '#') {
-                $element->appendChild(self::document($element)->createTextNode(self::text(value: $value, path: $at, format: $format)));
+                $element->appendChild(self::document($element)->createTextNode(self::text($value, $where)));
                 continue;
             }
             if (is_string($key) && str_starts_with($key, '@')) {
-                self::attribute(element: $element, name: substr($key, 1), value: $value, where: [$at, $format]);
+                self::attribute(element: $element, name: substr($key, 1), value: $value, where: $where);
                 continue;
             }
 
-            $child = self::child(element: $element, name: is_int($key) ? 'item' : $key, value: $value, where: [$at, $format]);
+            $child = self::child(element: $element, name: is_int($key) ? 'item' : $key, value: $value, where: $where);
             if (!is_array($value)) {
                 continue;
             }
 
             $owner = $references->claim(data: $data, key: $key, path: $at, format: $format);
-            $parents[] = [$element, $data, $keys, $cursor, $path, $owner];
+            $parents[] = [$element, $data, $keys, $cursor, $owner];
             $element = $child;
             $data = $value;
             $keys = array_keys($data);
             $cursor = 0;
-            $path = $at;
+            $at->enter($key);
         }
     }
 
@@ -116,46 +118,49 @@ final class XmlBuilder
     }
 
     /**
-     * @param array{string, string} $where the path and the format
+     * @param array{KeyPath, array-key, string} $where the path, the key in it and the format
      */
     private static function child(DOMElement $element, string $name, mixed $value, array $where): DOMElement
     {
         $child = self::element(self::document($element), $name)
-            ?? throw UnencodableDataException::xmlKeyNotAName(format: $where[1], path: $where[0]);
+            ?? throw UnencodableDataException::xmlKeyNotAName(format: $where[2], path: $where[0]->to($where[1]));
         $element->appendChild($child);
 
         if (!is_array($value) && $value !== null) {
-            $child->appendChild(self::document($element)->createTextNode(self::text(value: $value, path: $where[0], format: $where[1])));
+            $child->appendChild(self::document($element)->createTextNode(self::text($value, $where)));
         }
 
         return $child;
     }
 
     /**
-     * @param array{string, string} $where the path and the format
+     * @param array{KeyPath, array-key, string} $where the path, the key in it and the format
      */
     private static function attribute(DOMElement $element, string $name, mixed $value, array $where): void
     {
-        $text = self::text(value: $value, path: $where[0], format: $where[1]);
+        $text = self::text($value, $where);
 
         if (self::element(self::document($element), $name) === null) {
-            throw UnencodableDataException::xmlKeyNotAnAttributeName(format: $where[1], path: $where[0]);
+            throw UnencodableDataException::xmlKeyNotAnAttributeName(format: $where[2], path: $where[0]->to($where[1]));
         }
 
         $element->setAttribute($name, $text);
     }
 
-    private static function text(mixed $value, string $path, string $format): string
+    /**
+     * @param array{KeyPath, array-key, string} $where the path, the key in it and the format
+     */
+    private static function text(mixed $value, array $where): string
     {
         if (!is_scalar($value) && $value !== null) {
-            throw UnencodableDataException::xmlArrayWhereAScalarIsNeeded(format: $format, path: $path);
+            throw UnencodableDataException::xmlArrayWhereAScalarIsNeeded(format: $where[2], path: $where[0]->to($where[1]));
         }
 
         $text = ScalarText::of($value);
 
         return preg_match('/[^\x{9}\x{A}\x{D}\x{20}-\x{D7FF}\x{E000}-\x{FFFD}\x{10000}-\x{10FFFF}]/u', $text) === 0
             ? $text
-            : throw UnencodableDataException::xmlTextNotAllowed(format: $format, path: $path);
+            : throw UnencodableDataException::xmlTextNotAllowed(format: $where[2], path: $where[0]->to($where[1]));
     }
 
     private static function document(DOMElement $element): DOMDocument

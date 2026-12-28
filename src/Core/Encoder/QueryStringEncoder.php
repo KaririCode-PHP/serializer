@@ -7,7 +7,7 @@ namespace KaririCode\Serializer\Core\Encoder;
 use KaririCode\Serializer\Contract\Encoder;
 use KaririCode\Serializer\Contract\SerializationContext;
 use KaririCode\Serializer\Core\ActiveArrayReferences;
-use KaririCode\Serializer\Core\PlainData;
+use KaririCode\Serializer\Core\KeyPath;
 use KaririCode\Serializer\Core\QueryStringParser;
 use KaririCode\Serializer\Core\ScalarText;
 use KaririCode\Serializer\Exception\UnencodableDataException;
@@ -59,7 +59,7 @@ final readonly class QueryStringEncoder implements Encoder
     #[\Override]
     public function encode(array $data, SerializationContext $context): string
     {
-        return implode('&', self::pairs(data: $data, name: '', path: '', format: $context->format));
+        return implode('&', self::pairs(data: $data, name: '', format: $context->format));
     }
 
     #[\Override]
@@ -73,12 +73,13 @@ final readonly class QueryStringEncoder implements Encoder
      *
      * @return list<string>
      */
-    private static function pairs(array $data, string $name, string $path, string $format): array
+    private static function pairs(array $data, string $name, string $format): array
     {
         $pairs = [];
-        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, string, ?string}> $parents */
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, ?string}> $parents */
         $parents = [];
         $references = new ActiveArrayReferences();
+        $path = new KeyPath();
         $keys = array_keys($data);
         $cursor = 0;
 
@@ -88,16 +89,16 @@ final readonly class QueryStringEncoder implements Encoder
                     return $pairs;
                 }
 
-                [$data, $keys, $cursor, $name, $path, $owner] = array_pop($parents);
+                [$data, $keys, $cursor, $name, $owner] = array_pop($parents);
                 $references->release($owner);
+                $path->leave();
                 continue;
             }
 
             $key = $keys[$cursor++];
-            $at = PlainData::join($path, $key);
             $keyText = (string) $key;
             if ($keyText === '' || strpbrk($keyText, '[]') !== false) {
-                throw UnencodableDataException::queryKeyAmbiguous(format: $format, path: $at);
+                throw UnencodableDataException::queryKeyAmbiguous(format: $format, path: $path->to($key));
             }
 
             $encoded = rawurlencode($keyText);
@@ -111,16 +112,16 @@ final readonly class QueryStringEncoder implements Encoder
             }
 
             if ($value === []) {
-                throw UnencodableDataException::queryEmptyArray(format: $format, path: $at);
+                throw UnencodableDataException::queryEmptyArray(format: $format, path: $path->to($key));
             }
 
-            $owner = $references->claim(data: $data, key: $key, path: $at, format: $format);
-            $parents[] = [$data, $keys, $cursor, $name, $path, $owner];
+            $owner = $references->claim(data: $data, key: $key, path: $path, format: $format);
+            $parents[] = [$data, $keys, $cursor, $name, $owner];
             $data = $value;
             $keys = array_keys($data);
             $cursor = 0;
             $name = $full;
-            $path = $at;
+            $path->enter($key);
         }
     }
 }

@@ -55,10 +55,10 @@ final class CanonicalJson
     public static function of(JsonObject|array|string|int|float|bool|null $value, int $depth = 512): string
     {
         if (!is_array($value) && !$value instanceof JsonObject) {
-            return self::scalar($value, '');
+            return self::scalar(value: $value, path: new KeyPath(), key: '');
         }
 
-        return self::drain(depth: $depth, frame: self::frame(value: $value, depth: $depth, path: '', ancestors: 0));
+        return self::drain(depth: $depth, frame: self::frame(value: $value, depth: $depth, place: [new KeyPath(), ''], ancestors: 0));
     }
 
     /**
@@ -66,12 +66,13 @@ final class CanonicalJson
      * frame, and a closing container restores its parent. The saved ancestor
      * count still defines the depth checked by frame().
      *
-     * @param array{array<array-key, mixed>, list<array-key>, int, string, bool, string} $frame
+     * @param array{array<array-key, mixed>, list<array-key>, int, bool, string} $frame
      */
     private static function drain(int $depth, array $frame): string
     {
-        [$members, $names, $cursor, $path, $object, $written] = $frame;
-        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, bool}> $frames */
+        [$members, $names, $cursor, $object, $written] = $frame;
+        $path = new KeyPath();
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, bool}> $frames */
         $frames = [];
         while (true) {
             if ($cursor === count($names)) {
@@ -79,29 +80,30 @@ final class CanonicalJson
                 if ($frames === []) {
                     break;
                 }
-                [$members, $names, $cursor, $path, $object] = array_pop($frames);
+                [$members, $names, $cursor, $object] = array_pop($frames);
+                $path->leave();
                 continue;
             }
 
             $name = $names[$cursor++];
-            $at = PlainData::join($path, $name);
             if ($cursor !== 1) {
                 $written .= ',';
             }
             if ($object) {
-                $written .= self::text((string) $name, $at) . ':';
+                $written .= self::text(text: (string) $name, path: $path, key: $name) . ':';
             }
             /** @var mixed $child Psalm reports MixedAssignment for mixed values even when narrowed next (E-077). */
             $child = $members[$name];
             switch (true) {
                 case is_array($child):
                 case $child instanceof JsonObject:
-                    $frames[] = [$members, $names, $cursor, $path, $object];
-                    [$members, $names, $cursor, $path, $object, $opening] = self::frame(value: $child, depth: $depth, path: $at, ancestors: count($frames));
+                    $frames[] = [$members, $names, $cursor, $object];
+                    [$members, $names, $cursor, $object, $opening] = self::frame(value: $child, depth: $depth, place: [$path, $name], ancestors: count($frames));
+                    $path->enter($name);
                     $written .= $opening;
                     break;
                 default:
-                    $written .= self::scalar($child, $at);
+                    $written .= self::scalar(value: $child, path: $path, key: $name);
             }
         }
 
@@ -110,9 +112,11 @@ final class CanonicalJson
 
     /**
      * @param JsonObject|array<array-key, mixed> $value
-     * @return array{array<array-key, mixed>, list<array-key>, int, string, bool, string}
+     * @param array{KeyPath, array-key}          $place the path of the container and the key in it
+     *
+     * @return array{array<array-key, mixed>, list<array-key>, int, bool, string}
      */
-    private static function frame(JsonObject|array $value, int $depth, string $path, int $ancestors): array
+    private static function frame(JsonObject|array $value, int $depth, array $place, int $ancestors): array
     {
         if ($value instanceof JsonObject) {
             $members = $value->members;
@@ -123,21 +127,21 @@ final class CanonicalJson
         }
 
         if ($ancestors >= $depth) {
-            throw UnencodableDataException::nestsTooDeep(format: self::FORMAT, path: $path, depth: $depth);
+            throw UnencodableDataException::nestsTooDeep(format: self::FORMAT, path: $place[0]->to($place[1]), depth: $depth);
         }
 
-        return [$members, $object ? self::sortedNames($members) : array_keys($members), 0, $path, $object, $object ? '{' : '['];
+        return [$members, $object ? self::sortedNames($members) : array_keys($members), 0, $object, $object ? '{' : '['];
     }
 
-    private static function scalar(mixed $value, string $path): string
+    private static function scalar(mixed $value, KeyPath $path, int|string $key): string
     {
         return match (true) {
-            is_string($value) => self::text($value, $path),
-            is_int($value) => self::integer($value, $path),
-            is_float($value) => is_finite($value) ? CanonicalNumber::of($value) : throw UnencodableDataException::floatNotFinite(format: self::FORMAT, path: $path),
+            is_string($value) => self::text(text: $value, path: $path, key: $key),
+            is_int($value) => self::integer(integer: $value, path: $path, key: $key),
+            is_float($value) => is_finite($value) ? CanonicalNumber::of($value) : throw UnencodableDataException::floatNotFinite(format: self::FORMAT, path: $path->to($key)),
             is_bool($value) => $value ? 'true' : 'false',
             $value === null => 'null',
-            default => throw UnencodableDataException::typeNotEncodable(format: self::FORMAT, path: $path, givenType: get_debug_type($value)),
+            default => throw UnencodableDataException::typeNotEncodable(format: self::FORMAT, path: $path->to($key), givenType: get_debug_type($value)),
         };
     }
 
@@ -162,12 +166,12 @@ final class CanonicalJson
         return array_keys($units);
     }
 
-    private static function text(string $text, string $path): string
+    private static function text(string $text, KeyPath $path, int|string $key): string
     {
         try {
             return json_encode($text, JSON_THROW_ON_ERROR | JSON_UNESCAPED_LINE_TERMINATORS | JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE);
         } catch (JsonException $error) {
-            throw UnencodableDataException::jsonNotUtf8(format: self::FORMAT, path: $path, previous: $error);
+            throw UnencodableDataException::jsonNotUtf8(format: self::FORMAT, path: $path->to($key), previous: $error);
         }
     }
 
@@ -176,12 +180,12 @@ final class CanonicalJson
      * up to 2^53. Past it, 9007199254740993 would become 9007199254740992 in a
      * reader that keeps doubles, and two integers would share one text.
      */
-    private static function integer(int $integer, string $path): string
+    private static function integer(int $integer, KeyPath $path, int|string $key): string
     {
         $text = (string) $integer;
 
         return CanonicalNumber::keeps($text)
             ? $text
-            : throw UnencodableDataException::canonicalIntegerInexact(format: self::FORMAT, path: $path);
+            : throw UnencodableDataException::canonicalIntegerInexact(format: self::FORMAT, path: $path->to($key));
     }
 }

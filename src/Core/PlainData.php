@@ -74,13 +74,13 @@ final class PlainData
      */
     private static function normalize(array $data, string $format, int $depth, bool $decoded): array
     {
-        self::assertDepth(format: $format, path: '', depth: $depth, level: 1);
+        $path = new KeyPath();
+        self::assertDepth(format: $format, place: [$path, ''], depth: $depth, level: 1);
 
-        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, array<array-key, mixed>, ?int, array-key}> $parents */
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}> $parents */
         $parents = [];
         $keys = array_keys($data);
         $cursor = 0;
-        $path = '';
         $plain = [];
         /** @var array<int, true> $ids active SerializableData identities */
         $ids = [];
@@ -92,7 +92,8 @@ final class PlainData
                 }
 
                 $completed = $plain;
-                [$data, $keys, $cursor, $path, $plain, $owner, $key] = array_pop($parents);
+                [$data, $keys, $cursor, $plain, $owner, $key] = array_pop($parents);
+                $path->leave();
                 self::releaseOwner(ids: $ids, owner: $owner);
                 $plain[$key] = $completed;
                 continue;
@@ -103,29 +104,29 @@ final class PlainData
             $item = $data[$key];
             if ($item === null || is_scalar($item)) {
                 if (is_float($item) && !is_finite($item) && !$decoded) {
-                    throw UnencodableDataException::floatNotFinite(format: $format, path: self::join($path, $key));
+                    throw UnencodableDataException::floatNotFinite(format: $format, path: $path->to($key));
                 }
 
                 $plain[$key] = $item;
                 continue;
             }
 
-            $at = self::join($path, $key);
-            $branch = self::branch(value: $item, format: $format, path: $at, ids: $ids);
+            $place = [$path, $key];
+            $branch = self::branch(value: $item, format: $format, place: $place, ids: $ids);
             if ($branch === null) {
-                $plain[$key] = self::nonContainer(value: $item, format: $format, path: $at);
+                $plain[$key] = self::nonContainer(value: $item, format: $format, path: $path->to($key));
                 continue;
             }
 
-            self::assertDepth(format: $format, path: $at, depth: $depth, level: count($parents) + 2);
+            self::assertDepth(format: $format, place: $place, depth: $depth, level: count($parents) + 2);
 
             // Each unfinished parent owns at most one active object identity.
             [$child, $owner] = $branch;
-            $parents[] = [$data, $keys, $cursor, $path, $plain, $owner, $key];
+            $parents[] = [$data, $keys, $cursor, $plain, $owner, $key];
             $data = $child;
             $keys = array_keys($data);
             $cursor = 0;
-            $path = $at;
+            $path->enter($key);
             $plain = [];
         }
     }
@@ -138,8 +139,9 @@ final class PlainData
      */
     public static function firstInvalidUtf8(array $data, string $path = '', int $depth = 512): ?string
     {
-        self::assertDepth(format: 'json', path: $path, depth: $depth, level: 1);
-        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, ?string}> $parents */
+        $at = new KeyPath($path);
+        self::assertDepth(format: 'json', place: [new KeyPath(), $path], depth: $depth, level: 1);
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, ?string}> $parents */
         $parents = [];
         $references = new ActiveArrayReferences();
         $keys = array_keys($data);
@@ -151,26 +153,26 @@ final class PlainData
                     return null;
                 }
 
-                [$data, $keys, $cursor, $path, $owner] = array_pop($parents);
+                [$data, $keys, $cursor, $owner] = array_pop($parents);
                 $references->release($owner);
+                $at->leave();
 
                 continue;
             }
 
             $key = $keys[$cursor++];
-            $at = self::join($path, $key);
             if (self::invalidText($key) || self::invalidText($data[$key])) {
-                return $at;
+                return $at->to($key);
             }
 
             if (is_array($data[$key])) {
-                self::assertDepth(format: 'json', path: $at, depth: $depth, level: count($parents) + 2);
+                self::assertDepth(format: 'json', place: [$at, $key], depth: $depth, level: count($parents) + 2);
                 $owner = $references->claim(data: $data, key: $key, path: $at, format: 'json');
-                $parents[] = [$data, $keys, $cursor, $path, $owner];
+                $parents[] = [$data, $keys, $cursor, $owner];
                 $data = $data[$key];
                 $keys = array_keys($data);
                 $cursor = 0;
-                $path = $at;
+                $at->enter($key);
             }
         }
     }
@@ -186,10 +188,11 @@ final class PlainData
     }
 
     /**
+     * @param array{KeyPath, array-key} $place the path of the container and the key in it
      * @param array<int, true> $ids active SerializableData object identities
      * @return array{array<array-key, mixed>, ?int}|null
      */
-    private static function branch(mixed $value, string $format, string $path, array &$ids): ?array
+    private static function branch(mixed $value, string $format, array $place, array &$ids): ?array
     {
         if (is_array($value)) {
             return [$value, null];
@@ -201,7 +204,7 @@ final class PlainData
 
         $id = spl_object_id($value);
         if (isset($ids[$id])) {
-            throw UnencodableDataException::referenceCycle(format: $format, path: $path);
+            throw UnencodableDataException::referenceCycle(format: $format, path: $place[0]->to($place[1]));
         }
 
         $ids[$id] = true;
@@ -217,10 +220,11 @@ final class PlainData
         }
     }
 
-    private static function assertDepth(string $format, string $path, int $depth, int $level): void
+    /** @param array{KeyPath, array-key} $place the path of the container and the key in it */
+    private static function assertDepth(string $format, array $place, int $depth, int $level): void
     {
         if ($level > $depth) {
-            throw UnencodableDataException::nestsTooDeep(format: $format, path: $path, depth: $depth);
+            throw UnencodableDataException::nestsTooDeep(format: $format, path: $place[0]->to($place[1]), depth: $depth);
         }
     }
 

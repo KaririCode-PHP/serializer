@@ -81,7 +81,9 @@ final readonly class CsvEncoder implements Encoder
 
             /** @var mixed $field Psalm reports MixedAssignment for any mixed value, even one narrowed next (E-077) */
             foreach ($row as $key => $field) {
-                $fields[] = self::field(value: $field, path: ($index - $offset) . '.' . $key, context: $context, quoting: [$separator, $enclosure, $escapeFormulas]);
+                $fields[] = is_scalar($field) || $field === null
+                    ? self::field($field, [$separator, $enclosure, $escapeFormulas])
+                    : throw UnencodableDataException::csvNestedArray(format: $context->format, path: ($index - $offset) . '.' . $key);
             }
 
             // An empty field alone in its record would be a blank line, which reading skips.
@@ -189,12 +191,8 @@ final readonly class CsvEncoder implements Encoder
     /**
      * @param array{string, string, bool} $quoting the separator, the enclosure, whether to escape formulas
      */
-    private static function field(mixed $value, string $path, SerializationContext $context, array $quoting): string
+    private static function field(string|int|float|bool|null $value, array $quoting): string
     {
-        if (!is_scalar($value) && $value !== null) {
-            throw UnencodableDataException::csvNestedArray(format: $context->format, path: $path);
-        }
-
         [$separator, $enclosure, $escapeFormulas] = $quoting;
         $text = ScalarText::of($value);
 

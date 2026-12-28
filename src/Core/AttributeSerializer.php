@@ -162,11 +162,11 @@ final readonly class AttributeSerializer
      */
     private function collect(array $data, array $walk, int $depth, int $root): array
     {
-        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, array<array-key, mixed>, ?int, array-key}> $parents */
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}> $parents */
         $parents = [];
         $keys = array_keys($data);
         $cursor = 0;
-        $path = '';
+        $path = new KeyPath();
         $plain = [];
         /** @var array<int, true> $ids */
         $ids = [$root => true];
@@ -178,7 +178,8 @@ final readonly class AttributeSerializer
                 }
 
                 $completed = $plain;
-                [$data, $keys, $cursor, $path, $plain, $owner, $key] = array_pop($parents);
+                [$data, $keys, $cursor, $plain, $owner, $key] = array_pop($parents);
+                $path->leave();
                 if ($owner !== null) {
                     unset($ids[$owner]);
                 }
@@ -189,33 +190,33 @@ final readonly class AttributeSerializer
             $key = $keys[$cursor++];
             /** @var mixed $value Psalm reports MixedAssignment for narrowed mixed values (E-077) */
             $value = $data[$key];
-            $at = PlainData::join($path, $key);
-            $branch = $this->branch(value: $value, walk: $walk, path: $at, ids: $ids);
+            $branch = $this->branch(value: $value, walk: $walk, place: [$path, $key], ids: $ids);
             if ($branch === null) {
                 $plain += [$key => $value];
                 continue;
             }
 
             if (count($parents) + 2 > $depth) {
-                throw UnencodableDataException::nestsTooDeep(format: $walk[0], path: $at, depth: $depth);
+                throw UnencodableDataException::nestsTooDeep(format: $walk[0], path: $path->to($key), depth: $depth);
             }
 
             [$child, $owner] = $branch;
-            $parents[] = [$data, $keys, $cursor, $path, $plain, $owner, $key];
+            $parents[] = [$data, $keys, $cursor, $plain, $owner, $key];
             $data = $child;
             $keys = array_keys($data);
             $cursor = 0;
-            $path = $at;
+            $path->enter($key);
             $plain = [];
         }
     }
 
     /**
      * @param array{string, list<string>} $walk
+     * @param array{KeyPath, array-key} $place the path of the container and the key in it
      * @param array<int, true> $ids
      * @return array{array<array-key, mixed>, ?int}|null
      */
-    private function branch(mixed $value, array $walk, string $path, array &$ids): ?array
+    private function branch(mixed $value, array $walk, array $place, array &$ids): ?array
     {
         if (is_array($value)) {
             return [$value, null];
@@ -227,7 +228,7 @@ final readonly class AttributeSerializer
 
         $id = spl_object_id($value);
         if (isset($ids[$id])) {
-            throw UnencodableDataException::referenceCycle(format: $walk[0], path: $path);
+            throw UnencodableDataException::referenceCycle(format: $walk[0], path: $place[0]->to($place[1]));
         }
 
         $properties = $this->inspect($value, $walk[1]);
