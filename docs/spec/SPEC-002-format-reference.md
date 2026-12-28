@@ -208,8 +208,8 @@ gives a value:
 ### 5.1. Opt-in exact numeric observation
 
 [ADR-011](../adr/ADR-011-opt-in-exact-json-number-observation.md) defines
-the requirements for an optional strict reading operation. It is not an
-available API in Serializer 3.3.0. J-1 through J-4 and all existing
+the requirements for an optional strict reading operation, available
+since Serializer 4.0.0. J-1 through J-4 and all existing
 signatures and canonical text remain unchanged.
 
 | ID | Normative requirement for the opt-in operation |
@@ -224,7 +224,7 @@ The aggregate observation-work budget counts one unit per numeric token
 and one per segment of its path. No new runtime dependency or second
 JSON grammar is permitted. Application-specific bounds, binary32
 conversion and authorization are outside the Serializer contract. Test
-obligations and negatives are specified in ADR-011. The implementation candidate exposes the additive signature
+obligations and negatives are specified in ADR-011. Its signature is
 `Core\StrictJsonReader::readObserved(string $json, int $maxInputBytes, int $maxObservationWork, int $depth = 512): ValueObject\ObservedJson`.
 `ObservedJson::$value` is the strict decoded value and `$numbers` is a list
 of immutable `JsonNumberObservation` instances. Each exposes `path`,
@@ -234,5 +234,3 @@ are refused by the existing parameter-range factory (SER_3504).
 Exceeded byte or work limits are refused by
 `MalformedPayloadException::jsonInputLimitExceeded()` or
 `jsonObservationBudgetExceeded()` (SER_3522).
-This documents the implementation candidate; release admission requires
-the applicable evidence on the exact candidate.

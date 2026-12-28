@@ -23,7 +23,9 @@ use UnitEnum;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Reads an object's #[Serialize] properties through a kariricode/contract
+ * Publishes the chosen fields of a DTO and fills a DTO from a payload, so
+ * a field leaves or enters the application only where its class says so. It
+ * reads an object's #[Serialize] properties through a kariricode/contract
  * PropertyInspector and serializes them under their wire names, nested
  * objects that declare #[Serialize] included; hydrate() reads the
  * target's declarations from its class (SerializedProperties::of(), so
@@ -34,7 +36,8 @@ use UnitEnum;
  * (kariricode/property-inspector ^4.0 is the suggested implementation).
  * Only declared properties are read or written, so a payload cannot set
  * a property nobody opted in (mass assignment); groups narrow
- * that further per call.
+ * that further per call, and a call without groups covers every declared
+ * property, grouped ones included.
  *
  * Preconditions: the object's class declares at least one #[Serialize]
  * property, or InvalidAttributeException is thrown. A value must fit its

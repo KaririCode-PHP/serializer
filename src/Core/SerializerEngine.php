@@ -18,9 +18,11 @@ use KaririCode\Serializer\ValueObject\PlainDataSnapshot;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Resolves the encoder of a format (the call's, or the configured
- * default), checks the data with PlainData, and lets the encoder write
- * it; deserialize() lets the encoder read a payload into an array. The
+ * Turns an application's data into the text of a format and reads such
+ * text back, so answers, exports and requests go through one call and data
+ * that a format cannot hold is refused. It resolves the encoder of the
+ * format (the call's, or the configured default), checks the data with
+ * PlainData, and lets the encoder write it; deserialize() lets the encoder read a payload into an array. The
  * call's parameters reach the encoder through a FormatContext, over the
  * configured defaults. The observer receives a SerializationStartedEvent
  * and a SerializationCompletedEvent for each successful call when configured.

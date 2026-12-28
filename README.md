@@ -223,7 +223,9 @@ JSON payload keeps all its digits.
 ## Formats and parameters
 
 Parameters go per call (`serialize($data, $format, $parameters)`) and
-are checked: a wrong type or value throws `InvalidFormatException`.
+are checked: a wrong type or value throws `InvalidFormatException`. A name
+that the format does not know is ignored, so check the spelling: `escape_formula`
+instead of `escape_formulas` leaves the formulas in the file.
 
 | Format | Parameters | Reads back as |
 |---|---|---|
@@ -345,7 +347,9 @@ $input = $serializer->hydrate($validatedArray, new CustomerInput());
 
 - Only declared properties are read or written: a payload cannot set
   `passwordHash` (mass assignment). Groups narrow a call further; a
-  property without groups belongs to every call.
+  property without groups belongs to every call. A call without groups covers
+  every declared property, those of `admin` included: name the group wherever a
+  field must not leave.
 - `deserialize()` and `hydrate()` return a copy of the target with the
   payload's values (the target itself when nothing applied). Keys no
   declared property maps to are ignored; properties the payload lacks
