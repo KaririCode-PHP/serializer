@@ -1,12 +1,12 @@
 # Security Policy — kariricode/serializer
 
-Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
+Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification 4.11.0 §20–§24 and §32. The current
-[5.0.0 migration quality record](docs/quality/QD-V4110-COMPLIANCE.md),
-[4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md) and
-[4.0.1 combined record](docs/quality/QD-V4103-PATCH-4101.md) separate measured
-candidate evidence, maintainer review and final release verification.
+Specification 4.11.0 §20–§24 and §32. The
+[quality record](docs/quality/QD-V4110-COMPLIANCE.md) holds the measurements and
+the decisions of this release; those of
+[4.0.0](docs/quality/QD-V4103-COMPLIANCE.md) and
+[4.0.1](docs/quality/QD-V4103-PATCH-4101.md) are kept.
 
 ## Policy boundaries
 
@@ -110,7 +110,7 @@ and context-specific output encoding appropriate to the eventual interpreter.
 
 ## ASVS 5.0
 
-Level 2 is the target. The controls above map to these tests:
+The package declares level 2. The controls above map to these tests:
 
 | Control | Test |
 |---|---|
