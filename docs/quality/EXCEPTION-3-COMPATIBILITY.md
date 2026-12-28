@@ -103,3 +103,30 @@ successor updates CI provenance pins and the capability-first README (E-101),
 not the runtime or its dependency constraints. Coverage, mutation,
 performance and independent G6 have not been recertified against this
 successor. Do not publish from this evidence alone.
+
+
+## Maintained dependency lock
+
+Following the maintainer's end-of-maintenance decision in
+[Exception PR 39](https://github.com/KaririCode-PHP/exception/pull/39), the
+committed lock now resolves Contract 2.17.2 and Exception 3.0.1 through
+Composer 2.11.4. No unpublished backport or temporary repository is included
+in the manifest or committed lock. The existing 2.x constraint is retained
+solely to preserve the compatibility of the Serializer 4.x API with legacy
+consumers; it does not imply maintenance of Exception 2.x. Its lowest
+dependency CI lane remains a backward-compatibility check.
+
+On PHP 8.4.29 with the verified DevKit 1.15.0 and the actual published
+dependency distributions, 798 tests / 32,390 assertions, 52 executable
+examples (two illustrative), strict Composer validation and locked
+dependency audit passed. The unchanged Valgrind 3.24.0 Cachegrind lanes
+passed their original 1% tolerance:
+
+| Lane | Instructions | Change vs. original reference |
+| --- | ---: | ---: |
+| OPcache | 159,930,083 | +0.21% |
+| JIT | 123,557,431 | -3.43% |
+
+The baseline and production source are unchanged. Independent exact-candidate
+admission remains required. The compatibility experiment above is historical
+evidence and does not constitute a new release.
