@@ -440,6 +440,7 @@ declared one.
 - Bound the incoming payload size before parsing. `readObserved()` additionally
   requires positive `maxInputBytes` and `maxObservationWork` limits; the
   caller remains responsible for business validation and authorization.
+- With libxml 2.9, reading an XML element takes time that grows with the square of its number of attributes; with libxml 2.13 it does not. Writing many attributes on one element has this cost with both. Bound their number when the data comes from outside.
 - `json` keeps the last of two equal names, as `json_decode()` does, unless a call passes `strict`. `AttributeSerializer::deserialize()` takes no format parameters; to read a DTO strictly, call the engine with `strict` and pass the array to `hydrate()`.
 - `depth` does not apply to reading XML, where libxml's own nesting limit does.
 - CSV formula escaping is off by default because it changes the data: pass `escape_formulas` for files that people open in a spreadsheet.
@@ -548,7 +549,7 @@ kcode init         # the toolchain pinned in devkit.php, into .kcode/
 composer check     # quality, complexity, tests and mutation
 composer test      # the test suites
 composer mutation  # mutation testing
-composer security  # Composer audit and the secret scan
+composer security  # Composer audit, the secret scan and the fail-closed tests
 composer perf-cachegrind  # the instructions of writing and reading a payload, where Valgrind is installed (ADR-009)
 composer sbom      # CycloneDX SBOM
 ```

@@ -65,7 +65,7 @@ application data ─► PlainData (plain or refused) ─► encoder ─► paylo
 | One JSON text read as two values, by this package and by another program | `StrictJsonReader`, and the `json` format with `strict`, refuse an object that repeats a name, compared after its escapes, and a number PHP would change | `strict` is off by default, because it refuses what 3.x reads: turn it on where another program reads the same text | V1.5.3 |
 | Loss of original numeric evidence or unbounded observation work | The opt-in `StrictJsonReader::readObserved()` (ADR-011) preserves the exact numeric lexemes and typed paths in source order; requires positive `maxInputBytes` and `maxObservationWork`; enforces the configured nesting depth; returns no partial result after rejection | Set limits for the application and validate domain-specific numeric bounds against the observations before using converted values; continue to bound the transport | V1.5.3, V2.2.1 |
 | A digest or a signature that fits another request | `CanonicalJson` writes one text per JSON value (RFC 8785): `{}` and `[]` differ, and an integer that a double does not keep is refused, not rounded | It covers what the caller passes: include everything that tells two requests apart, such as the tenant and the operation | — |
-| Malformed or oversized payloads | Strict grammars (RFC 8259, XML 1.0, RFC 4180); nesting bounded by `depth` (512) for JSON and query strings, libxml's own limit for XML; query names are not truncated at `max_input_vars` | The size of a payload is bounded by the transport: bound request bodies and uploads | — |
+| Malformed or oversized payloads | Strict grammars (RFC 8259, XML 1.0, RFC 4180); nesting bounded by `depth` (512) for JSON and query strings, libxml's own limit for XML; query names are not truncated at `max_input_vars`; reading and writing cost in line with the size of the data | The size of a payload is bounded by the transport: bound request bodies and uploads. The attributes of one XML element are the exception below | — |
 | Formula injection in CSV | Fields are quoted and enclosures doubled per RFC 4180 §2.6–§2.7; `escape_formulas` prefixes ' to string fields that start with =, +, -, @, tab, CR or NUL | Off by default, because it changes data: turn it on for files people open in spreadsheets | V1.2.10 |
 | Values leaking through logs | Exception messages name formats, parameters, paths of keys and types, never values or payload text, quoted through kariricode/exception (control characters neutralized); `SerializationStartedEvent` carries no data | `SerializationCompletedEvent` holds data and payload by design: log `payloadSize()`, not the result | V16.2.5 |
 | Shared state between requests | Encoders, contexts, results and the engine are immutable; DTOs are hydrated into copies; libxml's internal-errors setting is restored and its buffer cleared around each read; no static state | A registry is mutable until shared: register at boot | V15.4 |
@@ -83,7 +83,14 @@ application data ─► PlainData (plain or refused) ─► encoder ─► paylo
 - Opt-in numeric observation has explicit positive input-byte and work
   budgets; these do not replace application transport limits.
 - XML relies on native libxml parser limits as well as refusing document
-  types; the application still owns input bytes and concurrency.
+  types; the application still owns input bytes and concurrency. libxml 2.9
+  compares each attribute of an element with the others, so the time to read
+  one element grows with the square of its attributes; libxml 2.13 does not.
+  Writing attributes has this cost with both, so bound the number of `@` keys
+  in one array when they come from a payload.
+- A query string holds the whole name of every value, so a small payload with
+  one long name can become a much larger query string. Bound the length of
+  names before you convert it.
 - Attribute serialization traverses annotated object graphs, refusing cycles
   and nesting beyond the selected depth. Hydration accepts finite maps and
   application-constructed targets; it rejects repeated active pairs of
@@ -108,6 +115,7 @@ Level 2 is the target. The controls above map to these tests:
 | Strict reading | the `malformed` cases of each encoder suite; `CsvEncoderTest`, `QueryStringEncoderTest` depth cases |
 | Strict JSON | `StrictJsonReaderTest`, `DeepStrictJsonReaderTest`, `JsonEncoderTest::strictReadingRefusesWhatPhpWouldChange` |
 | Bounded numeric observation | `ObservedJsonTest`, `DeepStrictJsonReaderTest::boundedObservationFailsAfterADeepSuccessfulNumberWhenSiblingExceedsWork` |
+| Cost in line with the data | `CostGrowthTest`: every reader and writer, with eight times the data |
 | Fail-closed execution | `kcode test --group=fail-closed`: explicit rejection, denied property assignment, and failed-operation isolation cases (§24.2) |
 | One text per JSON value | `CanonicalJsonTest`, `CanonicalNumberTest`, `CanonicalDigestTest` |
 | Formula escaping | `CsvEncoderTest` (`formulas escaped`), `ApiRoundTripTest::anExportIsWrittenForSpreadsheetsAndReadBack` |
@@ -154,7 +162,7 @@ ASVS 5.0 V15.1.1; V15.2.1 requires separate evidence against these dates.
   Composer home, with no path repository.
 - `composer security` validates the manifest and the lock, audits the
   runtime lock and the toolchain lock (`.kcode/composer.lock`) for
-  advisories, and scans the tree for secrets.
+  advisories, scans the tree for secrets and runs the fail-closed suite.
 - `composer sbom` writes a CycloneDX 1.5 document; CI keeps it as a build
   artifact.
 - The toolchain is pinned in `devkit.php`; CI installs kcode with a
