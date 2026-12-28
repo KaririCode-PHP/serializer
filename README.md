@@ -440,6 +440,13 @@ declared one.
 - Bound the incoming payload size before parsing. `readObserved()` additionally
   requires positive `maxInputBytes` and `maxObservationWork` limits; the
   caller remains responsible for business validation and authorization.
+- `json` keeps the last of two equal names, as `json_decode()` does, unless a call passes `strict`. `AttributeSerializer::deserialize()` takes no format parameters; to read a DTO strictly, call the engine with `strict` and pass the array to `hydrate()`.
+- `depth` does not apply to reading XML, where libxml's own nesting limit does.
+- CSV formula escaping is off by default because it changes the data: pass `escape_formulas` for files that people open in a spreadsheet.
+- CSV has no form for a record without fields: it is written as a blank line, which reading skips. A byte order mark that is part of the first field is dropped on reading.
+- Reading XML gives an empty string for an empty array, and drops `xmlns` attributes and text that is only whitespace beside attributes or child elements.
+- XML, CSV and query strings carry no types: they read back as strings, and a null reads back as an empty string. A list of DTOs hydrates as arrays, not as objects.
+- Payloads are read and written whole, in memory; there is no streaming API.
 - Only plain data is serialized: objects must be converted first, and data a format cannot hold is refused rather than dropped ([ADR-002](docs/adr/ADR-002-plain-data-or-a-refusal.md)).
 - XML is read without document types: a document that relies on a DTD or entities is refused ([ADR-005](docs/adr/ADR-005-xml-without-document-types.md)).
 - `CanonicalJson` writes every number as a double, as RFC 8785 does: `1` and `1.0` share one text, and an integer that a double does not keep, such as 9007199254740993, is refused, so send it as a string ([ADR-010](docs/adr/ADR-010-strict-json-and-one-canonical-text.md)).

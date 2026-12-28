@@ -22,7 +22,8 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  * record must have the same keys, written in the header's order;
  * without, every record must have the first one's width. A field is
  * quoted only when it holds the separator, the enclosure or a line
- * break, with the enclosure doubled; records end with CRLF unless
+ * break, with the enclosure doubled, or when it is empty and alone in
+ * its record; records end with CRLF unless
  * 'line_break' is "\n". Fields hold scalars: a nested array is refused,
  * not written as "Array". Reading follows RFC 4180 in one pass (quoted
  * line breaks included); with 'header', repeated names or a record of
@@ -32,7 +33,8 @@ use KaririCode\Serializer\Exception\UnencodableDataException;
  * different single bytes, neither a line break; 'escape_formulas'
  * prefixes ' to string fields that start with =, +, -, @, tab, CR or
  * NUL, for files opened in spreadsheets; 'bom' writes a UTF-8 byte order
- * mark first. A byte order mark is always dropped on reading.
+ * mark first. A byte order mark is always dropped on reading, and blank
+ * lines are skipped.
  *
  * Thread-safety: stateless.
  *
@@ -82,7 +84,8 @@ final readonly class CsvEncoder implements Encoder
                 $fields[] = self::field(value: $field, path: ($index - $offset) . '.' . $key, context: $context, quoting: [$separator, $enclosure, $escapeFormulas]);
             }
 
-            $lines .= implode($separator, $fields) . $lineBreak;
+            // An empty field alone in its record would be a blank line, which reading skips.
+            $lines .= ($fields === [''] ? $enclosure . $enclosure : implode($separator, $fields)) . $lineBreak;
         }
 
         return $lines === '' ? '' : $bom . $lines;

@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Fixed
+
+- CSV: a null or an empty string in a record with one field is written as two
+  enclosures (`""`). Before, it was a blank line, and the record was missing
+  when the file was read back.
+
 ## [5.0.0] - 2026-12-28
 
 ### Breaking changes

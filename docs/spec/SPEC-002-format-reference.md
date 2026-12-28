@@ -105,7 +105,9 @@ Writing takes a list of records:
 - Without, every record must have the first one's width; keys are
   ignored.
 - Fields hold scalars; a field is quoted only when it holds the
-  separator, the enclosure, CR or LF, with the enclosure doubled.
+  separator, the enclosure, CR or LF, with the enclosure doubled, or
+  when it is empty and alone in its record, a header name included. Such
+  a record is two enclosures (`""`), because reading skips a blank line.
 - An empty list writes an empty string, with no BOM.
 
 | Refused (SER_3521) | Path |
