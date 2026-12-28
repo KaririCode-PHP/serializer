@@ -59,3 +59,17 @@ Real Xdebug 3.4.5 coverage on the restored committed lock: 99.83%
 lines (1,143/1,145) and 96.55% branches (1,008/1,044), 798 tests and
 32,372 assertions. The result matches the runtime coverage of v4.0.1.
 This is local evidence, not independent G6 admission.
+
+## Knowledge dependency pair
+
+On PHP 8.4.29 with the workflow-pinned DevKit 1.14.0 and Composer 2.11.4,
+the committed lock passed 798 tests and 32,372 assertions. An isolated
+Composer update to Contract 2.17.2 and Exception 3.0.1 passed 798 tests
+and 32,390 assertions, PHPStan maximum, Psalm level 1 (one thread) and
+the locked package audit. The original lock was restored. No production
+dependency or runtime source changed in this check.
+
+The PHP 8.5 job now repeats the suite on this pair after testing the
+lowest dependencies. Temporary Composer constraints apply only inside
+the runner. This checks the proposed Knowledge dependency combination
+without coupling Serializer to a consumer or certifying its admission.

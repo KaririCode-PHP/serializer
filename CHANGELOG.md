@@ -10,7 +10,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 - Permit the signed Exception 3.0 release alongside the previously supported
   Exception 2.x versions. Keep the existing exception families and runtime
-  source unchanged.
+  source unchanged. After the lowest dependency suite, CI also exercises
+  Contract 2.17.2 with Exception 3.0.1 in the disposable PHP 8.5 checkout.
 
 ## [4.0.1] - 2026-12-27
 
