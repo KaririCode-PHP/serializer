@@ -6,7 +6,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-### Changed
+## [5.0.0] - 2026-12-28
+
+### Breaking changes
 
 - Require the maintained Exception 3.x line (minimum 3.0.1). The end-of-life
   2.x line is no longer accepted. This is a breaking dependency requirement;
@@ -14,6 +16,17 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   committed lock uses Exception 3.0.1 and Contract 2.17.2.
   CI verifies the lowest supported dependency combination and the published
   Contract 2.17.2 / Exception 3.0.1 distribution on PHP 8.5.
+
+### Documentation
+
+- Adopt Specification 4.11.0 and its capability-first README structure.
+- Document the Exception 3 migration, unchanged serialization behavior,
+  and the supported installation and upgrade paths.
+
+### Engineering
+
+- Pin and verify DevKit 1.15.0 without changing the performance baseline
+  or quality budgets.
 
 ## [4.0.1] - 2026-12-27
 

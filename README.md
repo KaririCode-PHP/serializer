@@ -112,10 +112,12 @@ No framework or DevKit dependency is required at application runtime.
 
 ## Installation
 
-Install the published 4.x line:
+Install the 5.x line after its signed release is published. Until then,
+this README describes the release candidate; the signed 4.0.1 tag remains
+the previous published version and depends on the retired Exception 2.x line.
 
 ```bash
-composer require 'kariricode/serializer:^4.0'
+composer require 'kariricode/serializer:^5.0'
 ```
 
 For attribute-based DTO serialization and hydration, additionally install
@@ -503,6 +505,11 @@ The gates run through KaririCode Devkit (`kcode`); see
 
 ## Compatibility
 
+The 5.0.0 candidate requires Exception ^3.0.1. Applications using
+Serializer 4.x must upgrade their other Exception consumers to the maintained
+3.x line before installing 5.x. Serializer API signatures, exception codes,
+serialization behavior and canonical bytes are unchanged by this migration.
+
 Version 4.0.1 is a patch within the 4.x API;
 its two traversal optimizations do not change public signatures, canonical
 bytes, observation semantics or documented refusals. Migration from 3.x
@@ -518,8 +525,9 @@ The tools come from
 is in `require-dev`. The current development CI verifies the exact pinned DevKit 1.15.0
 artifact for Specification 4.11.0. Historical 4.0.1 measurements used
 DevKit 1.14.2; they are retained in their quality record. Verify the release artifact,
-signed tag and build provenance before running it. Runtime and toolchain
-locks, CI configuration and gate thresholds remain unchanged.
+signed tag and build provenance before running it. The runtime dependency lock and CI provenance pins are updated for this
+candidate; the toolchain package lock, gate thresholds and performance
+reference remain unchanged.
 
 ```bash
 composer install   # the runtime dependencies
