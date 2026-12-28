@@ -18,12 +18,10 @@ without PHP's key mangling, JSON without lost digits. DTOs serialize through
 opt-in `#[Serialize]` attributes, and payloads hydrate copies of readonly DTOs
 with type-checked values.
 
-**Release status:** the latest published, signed version is
-[4.0.0](https://github.com/KaririCode-PHP/serializer/releases/tag/v4.0.0).
-The 4.0.1 development candidate combines two behavior-preserving instruction
-optimizations; it is not yet a published or admitted release. See the
-[4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
-for exact candidate evidence and remaining controls.
+**Release line:** 4.x. Version 4.0.1 combines two behavior-preserving instruction
+optimizations. See the [published signed versions](https://github.com/KaririCode-PHP/serializer/releases)
+and the [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
+for measured evidence and release controls.
 
 ## Contents
 
@@ -89,7 +87,7 @@ required at application runtime.
 
 ## Installation
 
-Install the released 4.x line; this does not install an unreleased candidate:
+Install the published 4.x line:
 
 ```bash
 composer require 'kariricode/serializer:^4.0'
@@ -444,14 +442,12 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 
 ## Conformance
 
-The signed 4.0.0 release and the 4.0.1 development candidate retain the
-declared KaririCode Specification 4.10.3, ARFA 1.3 level 1 and ASVS 5.0
-level 2. The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
+The 4.0.x line retains the declared KaririCode Specification 4.10.3,
+ARFA 1.3 level 1 and ASVS 5.0 level 2. The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
 records the historical measured candidate and its independent evidence.
 The [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
-identifies the new exact measured source and distinguishes completed local
-controls from pending hosted CI, independent security evidence and signed
-publication. Declaring a standard is not a new admission verdict.
+identifies the measured source and separates local, hosted and independent
+controls. Declaring a standard is not a new admission verdict.
 
 | Standard | Declared in `composer.json` |
 |---|---|
@@ -478,7 +474,7 @@ The gates run through KaririCode Devkit (`kcode`); see
 
 ## Compatibility
 
-The candidate 4.0.1 is intended as a patch release within the 4.x API;
+Version 4.0.1 is a patch within the 4.x API;
 its two traversal optimizations do not change public signatures, canonical
 bytes, observation semantics or documented refusals. Migration from 3.x
 requires the published 4.0.0 breaking-change review, notably the detached
@@ -512,7 +508,7 @@ composer sbom      # CycloneDX SBOM
 - [SPEC-001: KaririCode\Serializer 2.0 — The Engine](docs/spec/SPEC-001-serialization-engine.md)
 - [SPEC-002: KaririCode\Serializer 2.0 — Format Reference](docs/spec/SPEC-002-format-reference.md)
 - [Architecture decision records](docs/adr)
-- [4.0.1 combined candidate quality record](docs/quality/QD-V4103-PATCH-4101.md)
+- [4.0.1 combined quality record](docs/quality/QD-V4103-PATCH-4101.md)
 - [4.0.0 release evidence](docs/quality/QD-V4103-COMPLIANCE.md)
 - [Strict reader performance study](docs/quality/STRICT-JSON-READER-PERFORMANCE-STUDY.md)
 - [Canonical JSON performance study](docs/quality/CANONICAL-JSON-PERFORMANCE-STUDY.md)
