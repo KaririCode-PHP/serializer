@@ -8,11 +8,12 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
-- Permit the signed Exception 3.0 release alongside the previously supported
-  Exception 2.x versions. Exception 2.x is no longer maintained upstream;
-  the committed lock uses Exception 3.0.1 and Contract 2.17.2. Keep the existing
-  exception families and runtime source unchanged. After the lowest dependency suite, CI also exercises
-  Contract 2.17.2 with Exception 3.0.1 in the disposable PHP 8.5 checkout.
+- Require the maintained Exception 3.x line (minimum 3.0.1). The end-of-life
+  2.x line is no longer accepted. This is a breaking dependency requirement;
+  public exception families and runtime source remain unchanged. The
+  committed lock uses Exception 3.0.1 and Contract 2.17.2.
+  CI verifies the lowest supported dependency combination and the published
+  Contract 2.17.2 / Exception 3.0.1 distribution on PHP 8.5.
 
 ## [4.0.1] - 2026-12-27
 

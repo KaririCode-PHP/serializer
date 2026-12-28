@@ -130,3 +130,16 @@ passed their original 1% tolerance:
 The baseline and production source are unchanged. Independent exact-candidate
 admission remains required. The compatibility experiment above is historical
 evidence and does not constitute a new release.
+
+
+## Strict migration successor
+
+The maintainer subsequently directed removal of the end-of-life Exception
+2.x line throughout the active ecosystem. The compatibility experiment and
+its results above are historical; this successor requires
+`kariricode/exception:^3.0.1` in the manifest and conformance assertion,
+while preserving the signed Exception 3.0.1 and Contract 2.17.2 lock.
+No runtime source, quality threshold, or performance reference is changed.
+The narrower dependency requirement is breaking for consumers constrained
+to 2.x. Release version and exact-candidate admission remain subject to
+the governing specification.
