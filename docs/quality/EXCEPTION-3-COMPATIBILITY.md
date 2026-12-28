@@ -32,3 +32,30 @@ socket creation; no analysis scope or level changed.
 The candidate remains unadmitted. Fresh hosted CI, exact-candidate security
 and admission evidence, and review remain required. No previous receipt is
 reused, no threshold is changed, and no release is claimed.
+
+## Installed dependency comparison
+
+The subsequent Composer 2.11.4 installation on PHP 8.4.29 resolved the
+published distributions, not substituted vendor sources. The original
+candidate is `9a7317b7c45126786526c1f956e87f7825d036e0`; its runtime
+tree `85bbf2ab0688d0ca16b17763f28b3e0916e212c9` matches v4.0.1.
+The existing lock was restored after the compatibility experiment.
+
+| Check | Contract 2.16.0 / Exception 2.1.10 | Contract 2.17.3 / Exception 3.0.0 |
+| --- | --- | --- |
+| PHPUnit | 798 tests / 32,372 assertions | 798 tests / 32,390 assertions |
+| PHPStan maximum / Psalm level 1 | PASS | PASS |
+| Composer locked dependency audit | PASS | PASS |
+| OPcache instructions (1% tolerance) | 159,931,415 (+0.2074%) | 159,930,083 (+0.2066%) |
+| JIT instructions (1% tolerance) | 123,557,431 (-3.4326%) | 123,557,431 (-3.4326%) |
+
+The performance lanes use PHP 8.4.29, Valgrind 3.24.0, and the unchanged
+committed reference (159,600,421 OPcache / 127,949,431 JIT instructions).
+Both lanes pass with zero GC runs. The alternative installation also
+passed 191 fail-closed tests (492 assertions), 52 executable documentation
+examples (two illustrative), and secret scanning.
+
+Real Xdebug 3.4.5 coverage on the restored committed lock: 99.83%
+lines (1,143/1,145) and 96.55% branches (1,008/1,044), 798 tests and
+32,372 assertions. The result matches the runtime coverage of v4.0.1.
+This is local evidence, not independent G6 admission.
