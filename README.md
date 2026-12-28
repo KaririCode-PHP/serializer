@@ -18,6 +18,11 @@ without PHP's key mangling, JSON without lost digits. DTOs serialize through
 opt-in `#[Serialize]` attributes, and payloads hydrate copies of readonly DTOs
 with type-checked values.
 
+**Release line:** 4.x. Version 4.0.1 combines two behavior-preserving instruction
+optimizations. See the [published signed versions](https://github.com/KaririCode-PHP/serializer/releases)
+and the [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
+for measured evidence and release controls.
+
 ## Contents
 
 - [Features](#features)
@@ -75,16 +80,55 @@ with type-checked values.
 
 ## Requirements
 
-PHP 8.4 or later, with the dom, libxml and mbstring extensions.
+PHP `^8.4` with `ext-dom`, `ext-libxml`, and `ext-mbstring` (PHP 8.4 and
+8.5 are the tested versions). Composer resolves `kariricode/contract` ^2.16
+and `kariricode/exception` ^2.1.10. No framework or DevKit dependency is
+required at application runtime.
 
 ## Installation
 
+Install the published 4.x line:
+
 ```bash
-composer require kariricode/serializer
-composer require kariricode/property-inspector   # only for #[Serialize] on objects
+composer require 'kariricode/serializer:^4.0'
+```
+
+For attribute-based DTO serialization and hydration, additionally install
+an implementation of the Inspection ports:
+
+```bash
+composer require 'kariricode/property-inspector:^4.0'
 ```
 
 ## Usage
+
+### First round trip
+
+Save as `serialize.php` in the project containing your `vendor/` folder:
+
+```php
+<?php
+
+declare(strict_types=1);
+
+use KaririCode\Serializer\Core\SerializerEngine;
+
+require 'vendor/autoload.php';
+
+$engine = new SerializerEngine();
+$data = ['name' => 'Ana', 'quantity' => 2];
+$result = $engine->serialize($data, 'json');
+
+echo $result->payload, PHP_EOL;
+assert($engine->deserialize($result->payload, 'json') === $data);
+assert($result->data === $data);
+```
+
+Run `php serialize.php`. The output is `{"name":"Ana","quantity":2}`.
+The engine returns the encoded payload and an immutable detached data
+snapshot; deserializing returns a PHP array.
+
+### Multi-format order example
 
 ```php
 <?php
@@ -354,6 +398,13 @@ declared one.
 
 ## Limits
 
+- The default container depth is 512, counted from root level 1, and can
+  be configured as described under [formats and parameters](#formats-and-parameters).
+  The strict reader and canonical writer use iterative traversal; a lower
+  caller-selected depth is appropriate for smaller payloads.
+- Bound the incoming payload size before parsing. `readObserved()` additionally
+  requires positive `maxInputBytes` and `maxObservationWork` limits; the
+  caller remains responsible for business validation and authorization.
 - Only plain data is serialized: objects must be converted first, and data a format cannot hold is refused rather than dropped ([ADR-002](docs/adr/ADR-002-plain-data-or-a-refusal.md)).
 - XML is read without document types: a document that relies on a DTD or entities is refused ([ADR-005](docs/adr/ADR-005-xml-without-document-types.md)).
 - `CanonicalJson` writes every number as a double, as RFC 8785 does: `1` and `1.0` share one text, and an integer that a double does not keep, such as 9007199254740993, is refused, so send it as a string ([ADR-010](docs/adr/ADR-010-strict-json-and-one-canonical-text.md)).
@@ -391,17 +442,12 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 
 ## Conformance
 
-The 4.0.0 release candidate declares KaririCode Specification 4.10.3,
-ARFA 1.3 level 1 and ASVS 5.0 level 2. The current
-[QD-V4103-COMPLIANCE](docs/quality/QD-V4103-COMPLIANCE.md) identifies the
-exact measured revision, independent security evidence, maintainer
-dispositions and remaining release-candidate verification. The admitted
-DevKit 1.14.0 embeds Specification 4.10.1; the separately verified
-4.10.3 rules differ only in the Parser-only historical transport,
-inapplicable to this package. Earlier records including
-[QD-V480-COMPLIANCE](docs/quality/QD-V480-COMPLIANCE.md) remain available
-in [docs/quality](docs/quality). Publication is complete only after
-verification of the final exact candidate and signed tag.
+The 4.0.x line retains the declared KaririCode Specification 4.10.3,
+ARFA 1.3 level 1 and ASVS 5.0 level 2. The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
+records the historical measured candidate and its independent evidence.
+The [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
+identifies the measured source and separates local, hosted and independent
+controls. Declaring a standard is not a new admission verdict.
 
 | Standard | Declared in `composer.json` |
 |---|---|
@@ -428,18 +474,28 @@ The gates run through KaririCode Devkit (`kcode`); see
 
 ## Compatibility
 
+Version 4.0.1 is a patch within the 4.x API;
+its two traversal optimizations do not change public signatures, canonical
+bytes, observation semantics or documented refusals. Migration from 3.x
+requires the published 4.0.0 breaking-change review, notably the detached
+result data, named exception factories and registry failure types.
+
 Types tagged `@api` are covered by the compatibility promise within each major version: releases neither remove or rename covered elements nor break their signatures or documented exception contracts (KaririCode Specification 4.10.3 §32.3). Types tagged `@internal` carry no compatibility promise; any `@experimental` type may change in a minor release with upgrade notes. [ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) describes the breaking changes in the 4.0.0 major line. Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
 
 ## Development
 
 The tools come from
 [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`); nothing
-is in `require-dev`. Use the published admitted 1.14.0 artifact and verify its exact signed tag, source and build provenance as in the development workflow. The runtime lock and gate thresholds stay unchanged; the tool lock removes only the abandoned analyser (E-099).
+is in `require-dev`. The existing development CI verifies its exact pinned
+1.14.0 artifact. The 4.0.1 combined development checks also use the signed,
+attested DevKit 1.14.2 with Specification 4.10.3. Verify the release artifact,
+signed tag and build provenance before running it. Runtime and toolchain
+locks, CI configuration and gate thresholds remain unchanged.
 
 ```bash
 composer install   # the runtime dependencies
 kcode init         # the toolchain pinned in devkit.php, into .kcode/
-composer check     # every gate: style, static analysis, complexity, tests, mutation
+composer check     # quality, complexity, tests and mutation
 composer test      # the test suites
 composer mutation  # mutation testing
 composer security  # Composer audit and the secret scan
@@ -451,7 +507,11 @@ composer sbom      # CycloneDX SBOM
 
 - [SPEC-001: KaririCode\Serializer 2.0 — The Engine](docs/spec/SPEC-001-serialization-engine.md)
 - [SPEC-002: KaririCode\Serializer 2.0 — Format Reference](docs/spec/SPEC-002-format-reference.md)
-- [Architecture decision records](docs/adr) (10)
+- [Architecture decision records](docs/adr)
+- [4.0.1 combined quality record](docs/quality/QD-V4103-PATCH-4101.md)
+- [4.0.0 release evidence](docs/quality/QD-V4103-COMPLIANCE.md)
+- [Strict reader performance study](docs/quality/STRICT-JSON-READER-PERFORMANCE-STUDY.md)
+- [Canonical JSON performance study](docs/quality/CANONICAL-JSON-PERFORMANCE-STUDY.md)
 - [QD-V480-COMPLIANCE: kariricode/serializer](docs/quality/QD-V480-COMPLIANCE.md)
 - [QD-V460-COMPLIANCE: kariricode/serializer](docs/quality/QD-V460-COMPLIANCE.md)
 - [QD-V433-COMPLIANCE: kariricode/serializer 2.0.0](docs/quality/QD-V433-COMPLIANCE.md)

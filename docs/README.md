@@ -37,13 +37,16 @@ kariricode/contract container ─► SerializerServiceProvider: registry, engine
 | [ADR-008](adr/ADR-008-csv-and-query-strings-without-losses.md) | CSV per RFC 4180 and query strings without `parse_str()` |
 | [ADR-009](adr/ADR-009-specification-4.8.1-failures-and-a-serialize-lane.md) | Specification 4.8.1: one rule per named constructor, typed failure data, a serialize lane |
 | [ADR-010](adr/ADR-010-strict-json-and-one-canonical-text.md) | Strict JSON, and one canonical text per JSON value (RFC 8785) |
-| [ADR-011](adr/ADR-011-opt-in-exact-json-number-observation.md) | Opt-in exact numeric observations in the unreleased candidate; normal strict reads and canonical digests remain unchanged |
-| [ADR-012](adr/ADR-012-remove-legacy-exception-construction.md) | 4.0.0 candidate: remove legacy exception construction |
+| [ADR-011](adr/ADR-011-opt-in-exact-json-number-observation.md) | Opt-in exact numeric observations, released in 4.0.0; normal strict reads and canonical digests remain unchanged |
+| [ADR-012](adr/ADR-012-remove-legacy-exception-construction.md) | 4.0.0 release: remove legacy exception construction |
 | [SPEC-001](spec/SPEC-001-serialization-engine.md) | The engine: registry, context, plain data, results, events, attributes, integrations |
 | [SPEC-002](spec/SPEC-002-format-reference.md) | The four formats; strict JSON and canonical text |
 | [ASVS-V5-L2-DISPOSITION](quality/ASVS-V5-L2-DISPOSITION.md) | Component-level ASVS 5.0 L2 evidence and open requirements |
+| [Strict JSON reader performance study](quality/STRICT-JSON-READER-PERFORMANCE-STUDY.md) | Candidate-only measured consumer instruction regression and correction |
 | [QD-V4103-COMPLIANCE](quality/QD-V4103-COMPLIANCE.md) | 4.0.0 measured candidate and release evidence against Specification 4.10.3 |
 | [QD-V4100-COMPLIANCE](quality/QD-V4100-COMPLIANCE.md) | Earlier candidate evidence and intermediate dispositions against Specification 4.10.0 |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 3.3.0 against Specification 4.8.1 |
 | [QD-V460-COMPLIANCE](quality/QD-V460-COMPLIANCE.md) | Measured gate results of 3.0.0 against Specification 4.6 |
 | [QD-V433-COMPLIANCE](quality/QD-V433-COMPLIANCE.md) | Quality record against Spec V4.3.3 |
+| [Canonical JSON cursor performance study](quality/CANONICAL-JSON-PERFORMANCE-STUDY.md) | Candidate-only supplemental measurement for issue 21 |
+| [QD-V4103 patch 4.0.1](quality/QD-V4103-PATCH-4101.md) | Combined performance patch and measured controls |

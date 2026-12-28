@@ -6,6 +6,24 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [4.0.1] - 2026-12-27
+
+### Performance
+
+- Avoid redundant native whitespace scans in the validated strict JSON
+  reader for compact punctuation, preserving exact values, observed numeric
+  tokens and offsets, duplicate-name refusal and the bounded iterative walk.
+- Retain the active CanonicalJson container in local state and save its
+  cursor only on child-container descent. Preserve canonical order,
+  output bytes, depth limits and first-error paths without recursion.
+
+### Engineering
+
+- Add the independent strict-reader and canonical-writer performance
+  studies and deterministic differential controls. The formal instruction
+  workload, prior reference, tolerance, runtime dependencies and CI
+  configuration are unchanged.
+
 ## [4.0.0] - 2026-12-27
 
 ### Engineering

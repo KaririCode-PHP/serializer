@@ -40,6 +40,31 @@ final class ObservedJsonTest extends TestCase
         self::assertSame(strpos($input, '-9.99e-2'), $result->numbers[2]->offset);
     }
 
+    /** @return iterable<string, array{string}> */
+    public static function containerSpacing(): iterable
+    {
+        yield 'compact' => ['[0,{"a":-0.0},2]'];
+        yield 'before commas' => ["[0 \t,{\"a\":-0.0}\r\n,2]"];
+        yield 'after commas' => ["[0, \t{\"a\":-0.0},\r\n2]"];
+        yield 'mixed whitespace' => ["\r\n [ 0 \t,\n{ \"a\" \r : \t-0.0 \n} , 2 ] "];
+    }
+
+    #[Test]
+    #[DataProvider('containerSpacing')]
+    public function spacingPreservesValuesAndExactObservationOffsets(string $input): void
+    {
+        $result = StrictJsonReader::readObserved($input, strlen($input), 7);
+        self::assertSame('[0,{"a":0},2]', CanonicalJson::of($result->value));
+        self::assertEquals(StrictJsonReader::read($input), $result->value);
+        self::assertCount(3, $result->numbers);
+        foreach ([[[0], '0'], [[1, 'a'], '-0.0'], [[2], '2']] as $index => [$path, $token]) {
+            $observation = $result->numbers[$index];
+            self::assertSame($path, $observation->path);
+            self::assertSame($token, $observation->lexeme);
+            self::assertSame(strpos($input, $token), $observation->offset);
+        }
+    }
+
     #[Test]
     public function rootAndNumberFreeDocumentsHaveCorrectWorkCount(): void
     {

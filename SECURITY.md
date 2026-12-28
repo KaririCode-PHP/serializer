@@ -3,7 +3,8 @@
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0, target
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
 Specification 4.10.3 §20–§24 and §32. The current
-[quality record](docs/quality/QD-V4103-COMPLIANCE.md) separates measured
+[4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md) and
+[4.0.1 combined record](docs/quality/QD-V4103-PATCH-4101.md) separate measured
 candidate evidence, maintainer review and final release verification.
 
 ## Policy boundaries
@@ -29,6 +30,7 @@ vulnerabilities.
 
 | Version | Status |
 |---|---|
+| 4.x | Supported |
 | 3.x | Supported |
 | < 3.0 | Not supported |
 | 1.1.0 and earlier | Not supported; deserialization sets any property a payload names, and text formats drop or rewrite values (see CHANGELOG, Fixed) |

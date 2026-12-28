@@ -234,9 +234,17 @@ final class StrictJsonReader
      */
     private function closes(string $bracket): bool
     {
-        $this->position += strspn(string: $this->json, characters: " \t\n\r,", offset: $this->position);
+        $character = $this->json[$this->position];
+        if (',' === $character) {
+            $character = $this->json[++$this->position];
+        }
+        // The validated grammar admits only JSON whitespace here below U+0021.
+        if ($character <= ' ') {
+            $this->position += strspn(string: $this->json, characters: " \t\n\r,", offset: $this->position);
+            $character = $this->json[$this->position];
+        }
 
-        if ($this->json[$this->position] !== $bracket) {
+        if ($character !== $bracket) {
             return false;
         }
 
@@ -247,7 +255,9 @@ final class StrictJsonReader
 
     private function skipSpace(): void
     {
-        $this->position += strspn(string: $this->json, characters: " \t\n\r", offset: $this->position);
+        if ($this->json[$this->position] <= ' ') {
+            $this->position += strspn(string: $this->json, characters: " \t\n\r", offset: $this->position);
+        }
     }
 
     private function text(): string

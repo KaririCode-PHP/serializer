@@ -35,6 +35,7 @@ final class CanonicalJsonTest extends TestCase
         yield 'names sorted at every level' => [new JsonObject(['b' => 1, 'a' => new JsonObject(['d' => 2, 'c' => 3])]), '{"a":{"c":3,"d":2},"b":1}'];
         yield 'a map is an object' => [['b' => 1, 'a' => 2], '{"a":2,"b":1}'];
         yield 'a list keeps its order' => [[3, 1, 2], '[3,1,2]'];
+        yield 'suspended mixed containers resume every sibling' => [new JsonObject(['d' => [true, false], 'a' => [1, new JsonObject(['z' => 3, 'a' => []]), 2], 'b' => new JsonObject(), 'c' => null]), '{"a":[1,{"a":[],"z":3},2],"b":{},"c":null,"d":[true,false]}'];
         yield 'an empty object' => [new JsonObject(), '{}'];
         yield 'an empty array' => [[], '[]'];
         yield 'an object whose names look like positions' => [new JsonObject(['a', 'b']), '{"0":"a","1":"b"}'];
@@ -186,6 +187,7 @@ final class CanonicalJsonTest extends TestCase
         yield 'key is checked before forbidden child depth' => [["a\xFF" => []], 1, "a\xFF", 'a string or key that is not UTF-8'];
         yield 'container depth precedes its own invalid key' => [['outer' => ["a\xFF" => INF]], 1, 'outer', 'nesting deeper than the depth limit (1)'];
         yield 'list order precedes later nested failure' => [[['bad' => INF], ["a\xFF" => 0]], 512, '0.bad', 'a float that is not finite'];
+        yield 'later sibling resumes its own path' => [['z' => [0, INF], 'a' => [new JsonObject(['x' => [1]]), []]], 512, 'z.1', 'a float that is not finite'];
     }
 
     /**
