@@ -23,7 +23,7 @@ use KaririCode\Serializer\ValueObject\PlainDataSnapshot;
  * it; deserialize() lets the encoder read a payload into an array. The
  * call's parameters reach the encoder through a FormatContext, over the
  * configured defaults. The observer receives a SerializationStartedEvent
- * and a SerializationCompletedEvent per call that reaches its encoder.
+ * and a SerializationCompletedEvent for each successful call when configured.
  *
  * Preconditions: the format is registered, or UnknownFormatException is
  * thrown before any event; 'depth' (512 unless set, 1 to 2147483647)
@@ -31,7 +31,9 @@ use KaririCode\Serializer\ValueObject\PlainDataSnapshot;
  *
  * Thread-safety: immutable; the registry is read, never written.
  *
- * Side effects: the observer is called twice per call.
+ * Side effects: with an observer, successful calls emit both events; failed
+ * calls may emit only the started event or neither. Without an observer,
+ * no events are emitted.
  *
  * Example:
  *

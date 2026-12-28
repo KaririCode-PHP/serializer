@@ -107,14 +107,12 @@ PHP `^8.4` with `ext-dom`, `ext-libxml`, and `ext-mbstring` (PHP 8.4 and
 8.5 are the tested versions). Composer resolves `kariricode/contract` ^2.16
 and `kariricode/exception` ^3.0.1. The committed development lock
 uses Exception 3.0.1. Exception 2.x is end-of-life and is no longer accepted
-by this candidate. Applications must migrate to the maintained 3.x line.
+in the 5.x line. Applications must migrate to the maintained 3.x line.
 No framework or DevKit dependency is required at application runtime.
 
 ## Installation
 
-Install the 5.x line after its signed release is published. Until then,
-this README describes the release candidate; the signed 4.0.1 tag remains
-the previous published version and depends on the retired Exception 2.x line.
+Install a published 5.x version. See the [signed releases](https://github.com/KaririCode-PHP/serializer/releases) for availability. The previous 4.0.1 release depends on the retired Exception 2.x line.
 
 ```bash
 composer require 'kariricode/serializer:^5.0'
@@ -374,14 +372,24 @@ $input = $serializer->hydrate($validatedArray, new CustomerInput());
 
 `serialize()` returns a `SerializationResult` with `data`, `payload`,
 `format` and `payloadSize()`; `deserialize()` returns the array. An
-observer receives a `SerializationStartedEvent` (format, operation,
+optional observer receives a `SerializationStartedEvent` (format, operation,
 timestamp) and a `SerializationCompletedEvent` (result, operation,
-duration in ms) per call:
+duration in ms) for each successful call. Failed calls may emit only the
+started event or neither event; without an observer, no events are emitted:
 
 ```php
 use KaririCode\Serializer\Core\SerializerEngine;
+use KaririCode\Serializer\Event\SerializationCompletedEvent;
+use KaririCode\Serializer\Event\SerializationStartedEvent;
 
-$engine = new SerializerEngine(observer: static fn (object $event) => $dispatcher->dispatch($event));
+$events = [];
+$engine = new SerializerEngine(observer: static function (object $event) use (&$events): void {
+    $events[] = $event;
+});
+$engine->serialize(['id' => 7], 'json');
+assert(count($events) === 2);
+assert($events[0] instanceof SerializationStartedEvent);
+assert($events[1] instanceof SerializationCompletedEvent);
 ```
 
 In 4.0.0, `SerializationResult::$data` is a detached plain-data snapshot,
@@ -469,8 +477,8 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 
 ## Conformance
 
-This candidate declares KaririCode Specification 4.11.0, ARFA 1.3
-level 1 and ASVS 5.0 level 2. See the [4.11.0 migration quality record](docs/quality/QD-V4110-COMPLIANCE.md) for the current evidence and pending admission. The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
+The 5.x line declares KaririCode Specification 4.11.0, ARFA 1.3
+level 1 and ASVS 5.0 level 2. See the [4.11.0 migration quality record](docs/quality/QD-V4110-COMPLIANCE.md) for measured evidence and admission status, and the [ASVS security mapping](SECURITY.md#asvs-50). The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
 records the historical measured candidate and its independent evidence.
 The [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
 identifies the measured source and separates local, hosted and independent
@@ -483,9 +491,8 @@ controls. Declaring a standard is not a new admission verdict.
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SER 3500–3599 |
 
-See the [Exception compatibility candidate record](docs/quality/EXCEPTION-3-COMPATIBILITY.md)
-for the dependency range under review. The signed 4.0.1 release remains the
-published version; the strict dependency candidate is not a new release.
+See the [Exception migration record](docs/quality/EXCEPTION-3-COMPATIBILITY.md)
+for the historical dual-range experiments and the final strict dependency requirement.
 
 ### Quality gates
 
@@ -505,7 +512,7 @@ The gates run through KaririCode Devkit (`kcode`); see
 
 ## Compatibility
 
-The 5.0.0 candidate requires Exception ^3.0.1. Applications using
+Serializer 5.0.0 requires Exception ^3.0.1. Applications using
 Serializer 4.x must upgrade their other Exception consumers to the maintained
 3.x line before installing 5.x. Serializer API signatures, exception codes,
 serialization behavior and canonical bytes are unchanged by this migration.
@@ -525,8 +532,7 @@ The tools come from
 is in `require-dev`. The current development CI verifies the exact pinned DevKit 1.15.0
 artifact for Specification 4.11.0. Historical 4.0.1 measurements used
 DevKit 1.14.2; they are retained in their quality record. Verify the release artifact,
-signed tag and build provenance before running it. The runtime dependency lock and CI provenance pins are updated for this
-candidate; the toolchain package lock, gate thresholds and performance
+signed tag and build provenance before running it. The runtime dependency lock and CI provenance pins are updated for 5.0.0; the toolchain package lock, gate thresholds and performance
 reference remain unchanged.
 
 ```bash

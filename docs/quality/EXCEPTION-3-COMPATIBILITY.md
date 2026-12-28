@@ -1,10 +1,15 @@
-# Exception 3 compatibility candidate
+# Exception 3 migration evidence
 
-The signed Serializer v4.0.1 manifest requires Exception `^2.1.10`, which
-prevents Composer from resolving the newly published Exception v3.0.0 in
-consumers sharing Serializer. This candidate expands that requirement to
-`^2.1.10 || ^3.0` without changing the Serializer runtime or public API.
-The strict manifest conformance assertion is updated to the exact new range.
+This document preserves historical compatibility experiments. The final
+5.0.0 dependency requirement is Exception `^3.0.1`; see the
+[strict migration successor](#strict-migration-successor) and the
+[5.0.0 quality record](QD-V4110-COMPLIANCE.md).
+
+The signed Serializer v4.0.1 manifest required Exception `^2.1.10`, which
+prevented Composer from resolving Exception v3.0.0 in consumers sharing
+Serializer. The initial candidate expanded that requirement to
+`^2.1.10 || ^3.0` without changing the runtime or public API.
+The manifest conformance assertion was updated in that experiment.
 
 Baseline: signed Serializer v4.0.1, source `ea9933f7cb4df7059df6058733715f198a2798ad`.
 The existing lock retains Contract v2.16.0 and Exception v2.1.10; only its
