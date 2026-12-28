@@ -441,6 +441,7 @@ declared one.
   requires positive `maxInputBytes` and `maxObservationWork` limits; the
   caller remains responsible for business validation and authorization.
 - With libxml 2.9, reading an XML element takes time that grows with the square of its number of attributes; with libxml 2.13 it does not. Writing many attributes on one element has this cost with both. Bound their number when the data comes from outside.
+- Names chosen to collide in PHP's hash table make reading slow in every format that turns names into keys, as with `json_decode()`. `max_input_vars` does not limit query strings here, so bound the size of the body or the number of names.
 - `json` keeps the last of two equal names, as `json_decode()` does, unless a call passes `strict`. `AttributeSerializer::deserialize()` takes no format parameters; to read a DTO strictly, call the engine with `strict` and pass the array to `hydrate()`.
 - `depth` does not apply to reading XML, where libxml's own nesting limit does.
 - CSV formula escaping is off by default because it changes the data: pass `escape_formulas` for files that people open in a spreadsheet.
