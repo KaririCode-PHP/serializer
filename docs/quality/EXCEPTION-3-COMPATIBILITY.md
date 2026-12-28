@@ -73,3 +73,33 @@ The PHP 8.5 job now repeats the suite on this pair after testing the
 lowest dependencies. Temporary Composer constraints apply only inside
 the runner. This checks the proposed Knowledge dependency combination
 without coupling Serializer to a consumer or certifying its admission.
+
+## Specification 4.11.0 toolchain and README review
+
+On 2026-12-28, rechecked candidate `eb0add393c206dc9bfd3877c12197b206e295ae4`
+with PHP 8.4.29, Composer 2.11.4 and the admitted DevKit 1.15.0. The PHAR
+SHA-256 is `27d68088e0d467b7c1f2a3349dab10608198415d88ef086192c7b56169a1bc9a`.
+The signed tag object `b42aa0a6d4c0429d345df3a497f85e1094d6f927`
+and the source `7b680c97de93e75e11bd508d26d97157c7c1d4cc` were verified
+together with the Sigstore bundle, the CI signer workflow, source ref and
+digest. The source pin embeds Specification 4.11.0.
+
+| Check | Committed lock | Contract 2.17.2 / Exception 3.0.1 |
+| --- | --- | --- |
+| PHPUnit | 798 tests, 32,372 assertions | 798 tests, 32,390 assertions |
+| PHPStan max | PASS | PASS |
+| Psalm level 1 (one thread) | PASS | PASS |
+| Style | PASS (104 files) | Not repeated: unchanged source |
+| Complexity / algorithmic cost | PASS (249 methods / 55 files; zero breaches or findings) | Not repeated: unchanged source |
+| Locked dependency audit | Not repeated in this lane | PASS |
+
+The alternate pair was installed from Composer distributions, and the
+committed lock and installation were then restored. The aggregate quality
+command initially failed because Psalm attempted to write its cache outside
+the writable workspace; the standalone DevKit Psalm command passed without
+changing its analysis scope or level. The Specification checker passed seven
+checks and warned that the declared verification remains 4.10.3. This
+successor updates CI provenance pins and the capability-first README (E-101),
+not the runtime or its dependency constraints. Coverage, mutation,
+performance and independent G6 have not been recertified against this
+successor. Do not publish from this evidence alone.
