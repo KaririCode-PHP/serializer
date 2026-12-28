@@ -82,7 +82,7 @@ for measured evidence and release controls.
 
 PHP `^8.4` with `ext-dom`, `ext-libxml`, and `ext-mbstring` (PHP 8.4 and
 8.5 are the tested versions). Composer resolves `kariricode/contract` ^2.16
-and `kariricode/exception` ^2.1.10. No framework or DevKit dependency is
+and `kariricode/exception` ^2.1.10 or ^3.0. No framework or DevKit dependency is
 required at application runtime.
 
 ## Installation

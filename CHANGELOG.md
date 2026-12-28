@@ -6,6 +6,12 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Changed
+
+- Permit the signed Exception 3.0 release alongside the previously supported
+  Exception 2.x versions. Keep the existing exception families and runtime
+  source unchanged.
+
 ## [4.0.1] - 2026-12-27
 
 ### Performance
