@@ -18,13 +18,12 @@ without PHP's key mangling, JSON without lost digits. DTOs serialize through
 opt-in `#[Serialize]` attributes, and payloads hydrate copies of readonly DTOs
 with type-checked values.
 
-**Release line:** 4.x. Version 4.0.1 combines two behavior-preserving instruction
-optimizations. See the [published signed versions](https://github.com/KaririCode-PHP/serializer/releases)
-and the [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
-for measured evidence and release controls.
+Use it for API payloads, CSV imports and exports, immutable DTOs and canonical
+records. It works without a framework or a running service.
 
 ## Contents
 
+- [Overview](#overview)
 - [Features](#features)
 - [Requirements](#requirements)
 - [Installation](#installation)
@@ -44,6 +43,26 @@ for measured evidence and release controls.
 - [Contributing](#contributing)
 - [Changelog](#changelog)
 - [License](#license)
+
+## Overview
+
+The engine selects a format and validates the plain representation before
+encoding or decoding. For DTOs, opt-in attributes and the inspection ports
+control which properties are read and how a detached copy is hydrated.
+
+| You need to | Use | See |
+|---|---|---|
+| Exchange structured API data | JSON or XML with strict reading | [Formats and parameters](#formats-and-parameters) |
+| Import and export tabular records | CSV with explicit headers and formula handling | [Multi-format order example](#multi-format-order-example) |
+| Preserve query parameter names and nested values | Query-string format | [Formats and parameters](#formats-and-parameters) |
+| Build stable content digests and inspect exact number lexemes | Canonical JSON and observed numbers | [Strict JSON and canonical text](#strict-json-and-canonical-text) |
+| Select DTO properties and hydrate immutable copies | Serialization attributes and Contract inspection ports | [Attributes](#attributes) |
+| Integrate with application processing and configuration | Processor adapters, service provider and events | [Integrations](#integrations) and [Results and events](#results-and-events) |
+
+Serializer handles wire representation and structural validity; it does not
+own application authorization, business validation, persistent storage or
+signature verification. DTO hydration requires an implementation of the
+Contract inspection ports, and the Framework is optional.
 
 ## Features
 
@@ -455,6 +474,10 @@ controls. Declaring a standard is not a new admission verdict.
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SER 3500–3599 |
+
+See the [Exception compatibility candidate record](docs/quality/EXCEPTION-3-COMPATIBILITY.md)
+for the dependency range under review. The signed 4.0.1 release remains the
+published version; candidate compatibility is not a new release.
 
 ### Quality gates
 
