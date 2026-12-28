@@ -6,6 +6,14 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Security
+
+- Query strings: reading takes time in line with the number of names. Before,
+  it grew with the square of that number, and a query string of 1 MB could hold
+  a worker for minutes.
+- Query strings: a name with a very large number of brackets is refused as too
+  deep. Before, it could become one flat key.
+
 ### Fixed
 
 - CSV: a null or an empty string in a record with one field is written as two
