@@ -543,7 +543,7 @@ final class ArfaConformanceTest extends TestCase
         $composer = self::composer();
 
         self::assertSame(
-            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.10.3', 'error-code-range' => 'SER 3500–3599', 'providers' => [\KaririCode\Serializer\Provider\SerializerServiceProvider::class]],
+            ['arfa' => ['version' => '1.3', 'level' => 1], 'asvs' => ['version' => '5.0', 'level' => 2], 'spec' => '4.11.0', 'error-code-range' => 'SER 3500–3599', 'providers' => [\KaririCode\Serializer\Provider\SerializerServiceProvider::class]],
             self::at($composer, 'extra', 'kariricode'),
             'Spec V4.3.3 E-044 and gate G4',
         );
@@ -551,7 +551,7 @@ final class ArfaConformanceTest extends TestCase
         // Spec V4.3.3 §31: PHP, the extensions it uses and the integrator
         // packages only; kariricode/property-inspector is a suggestion (ADR-003).
         self::assertSame(
-            ['php' => '^8.4', 'ext-dom' => '*', 'ext-libxml' => '*', 'ext-mbstring' => '*', 'kariricode/contract' => '^2.16', 'kariricode/exception' => '^2.1.10'],
+            ['php' => '^8.4', 'ext-dom' => '*', 'ext-libxml' => '*', 'ext-mbstring' => '*', 'kariricode/contract' => '^2.16', 'kariricode/exception' => '^3.0.1'],
             self::at($composer, 'require'),
         );
         self::assertSame(['kariricode/property-inspector'], array_keys((array) self::at($composer, 'suggest')));
