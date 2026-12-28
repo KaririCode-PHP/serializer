@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.10.3-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.10.3)
+[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
 
 Serializes to JSON, XML, CSV and query strings, refusing what a format cannot hold instead of dropping it.
 
@@ -67,18 +67,20 @@ Contract inspection ports, and the Framework is optional.
 ## Features
 
 - **Four formats** behind one engine — `json`, `xml`, `csv`,
-  `query_string` — and a registry for your own (SPEC-002).
+  `query_string` — and a registry for your own (SPEC-002). See [formats and parameters](#formats-and-parameters).
 - **Plain data or a refusal** — backed enums become their values,
   kariricode/contract `SerializableData` objects their public
   properties; other objects, INF and NAN, nesting past the depth limit
   and reference cycles throw `UnencodableDataException` naming the path
-  (ADR-002).
+  (ADR-002). See [limits](#limits) and [errors](#errors).
 - **Strict reading** — malformed payloads throw
   `MalformedPayloadException` with the line, record or byte, never the
-  text (ADR-005, ADR-008).
+  text (ADR-005, ADR-008). See [errors](#errors).
 - **One text per JSON value** — `StrictJsonReader` refuses a repeated
   name and a number PHP would change, and `CanonicalJson` writes the text
-  RFC 8785 gives a value, for digests and signatures (ADR-010).
+  RFC 8785 gives a value, for digests and signatures (ADR-010). Use
+  [observed JSON numbers](#observe-original-json-numbers) to inspect
+  source lexemes under bounded input and observation work (ADR-011).
 - **XML that round-trips** — attributes as `@name` keys, text as `#`,
   lists as `<item>` elements; no DTDs, no network (ADR-005).
 - **CSV per RFC 4180** — quoted line breaks, a header that every record
@@ -86,14 +88,16 @@ Contract inspection ports, and the Framework is optional.
   (ADR-008).
 - **Query strings without losses** — dots and spaces in names stay,
   null is an empty value, nothing is dropped past `max_input_vars`
-  (ADR-008).
+  (ADR-008). See [format parameters](#formats-and-parameters).
 - **Attributes** — `#[Serialize]` opts a property in, with a wire name
   and groups; nested DTOs follow. Reading writes into a **copy** of a
   target through the kariricode/contract `PropertyChangeApplier`, only
   declared properties, values checked against their types (ADR-003).
+  See [attributes](#attributes).
 - **Integrations** — `SerializationProcessor` and
   `DeserializationProcessor` for pipelines (contract `Processor` and
   `Serializer`), a `ServiceProvider`, an observer for events (ADR-006).
+  See [integrations](#integrations) and [results and events](#results-and-events).
 - **No dependencies** beyond kariricode/contract and
   kariricode/exception.
 
@@ -463,8 +467,8 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 
 ## Conformance
 
-The 4.0.x line retains the declared KaririCode Specification 4.10.3,
-ARFA 1.3 level 1 and ASVS 5.0 level 2. The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
+This candidate declares KaririCode Specification 4.11.0, ARFA 1.3
+level 1 and ASVS 5.0 level 2. See the [4.11.0 migration quality record](docs/quality/QD-V4110-COMPLIANCE.md) for the current evidence and pending admission. The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
 records the historical measured candidate and its independent evidence.
 The [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
 identifies the measured source and separates local, hosted and independent
@@ -472,14 +476,14 @@ controls. Declaring a standard is not a new admission verdict.
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.10.3 |
+| KaririCode Specification | 4.11.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SER 3500–3599 |
 
 See the [Exception compatibility candidate record](docs/quality/EXCEPTION-3-COMPATIBILITY.md)
 for the dependency range under review. The signed 4.0.1 release remains the
-published version; candidate compatibility is not a new release.
+published version; the strict dependency candidate is not a new release.
 
 ### Quality gates
 
@@ -505,15 +509,15 @@ bytes, observation semantics or documented refusals. Migration from 3.x
 requires the published 4.0.0 breaking-change review, notably the detached
 result data, named exception factories and registry failure types.
 
-Types tagged `@api` are covered by the compatibility promise within each major version: releases neither remove or rename covered elements nor break their signatures or documented exception contracts (KaririCode Specification 4.10.3 §32.3). Types tagged `@internal` carry no compatibility promise; any `@experimental` type may change in a minor release with upgrade notes. [ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) describes the breaking changes in the 4.0.0 major line. Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
+Types tagged `@api` are covered by the compatibility promise within each major version: releases neither remove or rename covered elements nor break their signatures or documented exception contracts (KaririCode Specification 4.11.0 §32.3). Types tagged `@internal` carry no compatibility promise; any `@experimental` type may change in a minor release with upgrade notes. [ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) describes the breaking changes in the 4.0.0 major line. Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
 
 ## Development
 
 The tools come from
 [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`); nothing
-is in `require-dev`. The existing development CI verifies its exact pinned
-1.14.0 artifact. The 4.0.1 combined development checks also use the signed,
-attested DevKit 1.14.2 with Specification 4.10.3. Verify the release artifact,
+is in `require-dev`. The current development CI verifies the exact pinned DevKit 1.15.0
+artifact for Specification 4.11.0. Historical 4.0.1 measurements used
+DevKit 1.14.2; they are retained in their quality record. Verify the release artifact,
 signed tag and build provenance before running it. Runtime and toolchain
 locks, CI configuration and gate thresholds remain unchanged.
 
