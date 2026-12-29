@@ -1,7 +1,7 @@
-# SPEC-001: KaririCode\Serializer 4.0 — The Engine
+# SPEC-001: KaririCode\Serializer 5 — The Engine
 
-- **Version:** 4.0.2
-- **Standards:** KaririCode Specification 4.10.3; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
+- **Version:** 5.1.0
+- **Standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2
 - **Error code block:** SER 3500–3599 (ADR-004)
 
 ## 1. Purpose

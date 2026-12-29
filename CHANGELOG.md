@@ -6,6 +6,8 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-28
+
 ### Security
 
 - Query strings: reading takes time in line with the number of names. Before,
@@ -19,13 +21,27 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   reading with an observer. A written query string still repeats the name in
   every pair, because the format does.
 - Query strings: a name with a very large number of brackets is refused as too
-  deep. Before, it could become one flat key.
+  deep, as the `depth` parameter promises. Before, it could become one flat key.
 
 ### Fixed
 
 - CSV: a null or an empty string in a record with one field is written as two
   enclosures (`""`). Before, it was a blank line, and the record was missing
   when the file was read back.
+
+### Changed
+
+- For the development of this package only: `composer security` also runs the
+  tests in which hostile input must end in a refusal.
+
+### Documentation
+
+- SECURITY.md and the README name two costs that remain: many attributes on one
+  XML element, which comes from libxml, and names chosen to collide in PHP's
+  hash table.
+- The README names more limits: what each format loses on the way back, that a
+  parameter name a format does not know is ignored, and that a call without
+  groups covers every declared property.
 
 ## [5.0.0] - 2026-12-28
 

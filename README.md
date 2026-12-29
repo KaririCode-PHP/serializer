@@ -491,7 +491,7 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 ## Conformance
 
 The 5.x line declares KaririCode Specification 4.11.0, ARFA 1.3
-level 1 and ASVS 5.0 level 2. See the [4.11.0 migration quality record](docs/quality/QD-V4110-COMPLIANCE.md) for measured evidence and admission status, and the [ASVS security mapping](SECURITY.md#asvs-50). The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
+level 1 and ASVS 5.0 level 2. See the [quality record of this version](docs/quality/QD-V4110-COMPLIANCE.md) for the measured evidence, and the [ASVS security mapping](SECURITY.md#asvs-50). The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
 records the historical measured candidate and its independent evidence.
 The [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
 identifies the measured source and separates local, hosted and independent
@@ -529,6 +529,9 @@ Serializer 5.0.0 requires Exception ^3.0.1. Applications using
 Serializer 4.x must upgrade their other Exception consumers to the maintained
 3.x line before installing 5.x. Serializer API signatures, exception codes,
 serialization behavior and canonical bytes are unchanged by this migration.
+Version 5.1.0 writes an empty value in a CSV record of one field as `""`, not
+as a blank line, and refuses a query string whose names nest deeper than `depth`
+in every case ([CHANGELOG](CHANGELOG.md)).
 
 Version 4.0.1 is a patch within the 4.x API;
 its two traversal optimizations do not change public signatures, canonical

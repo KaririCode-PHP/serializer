@@ -1,7 +1,7 @@
 # Contributing to KaririCode Serializer
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the current [KaririCode Specification V4.10.3](https://github.com/KaririCode-PHP/specification/tree/f59288c5ddefe818ded1db41fed4fe1a9058468b).
+and the current [KaririCode Specification V4.11.0](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0).
 A pull request is mergeable only after its exact candidate satisfies all
 applicable gates. `composer check` alone is not release admission.
 
@@ -67,7 +67,7 @@ are preserved under `docs/quality/`.
 7. Every exception carries a code from block 3500–3599 and implements
    `Exception\SerializerException` (ADR-004); `src` throws no SPL
    exception, and messages never quote values or payload text.
-8. Calls with three or more arguments name them (Spec V4.10.3 §30).
+8. Calls with three or more arguments name them (Spec V4.11.0 §30).
 9. A new built-in format gets an encoder in `Core/Encoder/`, a registration
    in `InMemoryEncoderRegistry::withDefaults()`, a section in SPEC-002
    and a suite with what it writes, reads, refuses and round-trips.
@@ -75,7 +75,7 @@ are preserved under `docs/quality/`.
 ### Documentation
 
 - Every type has a docblock with its role, preconditions, thread safety,
-  side effects, an example and references (Spec V4.10.3 §17).
+  side effects, an example and references (Spec V4.11.0 §17).
 - No tautological docs ("Gets the…", "Serializes the…", "Represents a…")
   and no `{@inheritDoc}`.
 

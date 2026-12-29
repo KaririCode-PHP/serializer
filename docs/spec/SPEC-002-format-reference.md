@@ -1,6 +1,6 @@
-# SPEC-002: KaririCode\Serializer 4.0 — Format Reference
+# SPEC-002: KaririCode\Serializer 5 — Format Reference
 
-- **Version:** 4.0.2
+- **Version:** 5.1.0
 - **Formats:** 4, all registered by `InMemoryEncoderRegistry::withDefaults()`
 
 Every encoder receives plain data (SPEC-001 §3), refuses what its
