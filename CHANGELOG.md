@@ -17,11 +17,13 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
   number of elements, not with its square.
 - All formats, `CanonicalJson` and `PlainData`: a long key that holds many
   numbers, strings or arrays is no longer copied once per value to prepare an
-  error message. Data of 1 MB in this shape took 8 to 17 seconds, also when
+  error message. Data of 1 MB in this shape took several seconds, also when
   reading with an observer. A written query string still repeats the name in
   every pair, because the format does.
-- Query strings: a name with a very large number of brackets is refused as too
-  deep, as the `depth` parameter promises. Before, it could become one flat key.
+- Query strings: a name with tens of thousands of bracket pairs is refused as
+  too deep, as the `depth` parameter promises, or nests when `depth` allows it.
+  Before, it became one flat key. This is the one exception to the
+  compatibility promise in this version (ADR-008).
 
 ### Fixed
 
@@ -36,9 +38,9 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Documentation
 
-- SECURITY.md and the README name two costs that remain: many attributes on one
-  XML element, which comes from libxml, and names chosen to collide in PHP's
-  hash table.
+- SECURITY.md and the README name the costs that remain: many attributes on one
+  XML element and very many different names in one XML document, which come from
+  libxml, and names chosen to collide in PHP's hash table.
 - The README names more limits: what each format loses on the way back, that a
   parameter name a format does not know is ignored, and that a call without
   groups covers every declared property.

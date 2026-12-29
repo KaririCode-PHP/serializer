@@ -2,7 +2,7 @@
 
 ## Status
 
-Accepted — V2.0.0
+Accepted — V2.0.0; amended 2026-12-28 for 5.1.0 (decisions 2 and 4)
 
 ## Date
 
@@ -72,6 +72,20 @@ arrays and rounds floats.
    `ScalarText` writes them (null as an empty value). An empty array, an
    empty key and a key holding a bracket — which would read back as
    nesting — are refused.
+
+Amended 2026-12-28, decision 2: a field that is empty and alone in its
+record, a header name included, is written as two enclosures. It was a
+blank line before, which reading skips, so the record was lost.
+
+Amended 2026-12-28, decision 4: the depth limit holds for every name. Up
+to 5.0.0 a regular expression read the brackets. It gave up on a name
+with tens of thousands of pairs, and the name became one flat key
+instead of being refused. The brackets are now counted without it, so
+such a name is refused, or nests when `depth` allows it. This is an
+exception to the compatibility promise (KaririCode Specification 4.11.0
+§32.3), because 5.1.0 refuses names that 5.0.0 read. It does not wait
+for 6.0: decision 4 already set the limit, and the flat key was a wrong
+result. The README names it under *Compatibility*.
 
 ## Consequences
 

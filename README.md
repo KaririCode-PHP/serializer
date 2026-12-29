@@ -440,11 +440,13 @@ declared one.
 - The default container depth is 512, counted from root level 1, and can
   be configured as described under [formats and parameters](#formats-and-parameters).
   The strict reader and canonical writer use iterative traversal; a lower
-  caller-selected depth is appropriate for smaller payloads.
+  caller-selected depth is appropriate for smaller payloads. Keep a raised
+  limit in the thousands: PHP itself releases nested arrays recursively and
+  needs stack for every level.
 - Bound the incoming payload size before parsing. `readObserved()` additionally
   requires positive `maxInputBytes` and `maxObservationWork` limits; the
   caller remains responsible for business validation and authorization.
-- With libxml 2.9, reading an XML element takes time that grows with the square of its number of attributes; with libxml 2.13 it does not. Writing many attributes on one element has this cost with both. Bound their number when the data comes from outside.
+- With libxml 2.9, reading an XML element takes time that grows with the square of its number of attributes; with libxml 2.13 it does not. Writing many attributes on one element has this cost with both. Bound their number when the data comes from outside. libxml 2.9 also needs seconds for a document of several megabytes that uses hundreds of thousands of different names.
 - Names chosen to collide in PHP's hash table make reading slow in every format that turns names into keys, as with `json_decode()`. `max_input_vars` does not limit query strings here, so bound the size of the body or the number of names.
 - `json` keeps the last of two equal names, as `json_decode()` does, unless a call passes `strict`. `AttributeSerializer::deserialize()` takes no format parameters; to read a DTO strictly, call the engine with `strict` and pass the array to `hydrate()`.
 - `depth` does not apply to reading XML, where libxml's own nesting limit does.
@@ -529,9 +531,12 @@ Serializer 5.0.0 requires Exception ^3.0.1. Applications using
 Serializer 4.x must upgrade their other Exception consumers to the maintained
 3.x line before installing 5.x. Serializer API signatures, exception codes,
 serialization behavior and canonical bytes are unchanged by this migration.
-Version 5.1.0 writes an empty value in a CSV record of one field as `""`, not
-as a blank line, and refuses a query string whose names nest deeper than `depth`
-in every case ([CHANGELOG](CHANGELOG.md)).
+Version 5.1.0 changes two results. An empty value in a CSV record of one field
+is written as `""`, not as a blank line, which reading skips. And a query-string
+name that nests deeper than `depth` is refused in every case: up to 5.0.0, a name
+with tens of thousands of bracket pairs was read as one flat key. That refusal is
+the one exception to the promise below
+([ADR-008](docs/adr/ADR-008-csv-and-query-strings-without-losses.md)).
 
 Version 4.0.1 is a patch within the 4.x API;
 its two traversal optimizations do not change public signatures, canonical
@@ -564,8 +569,8 @@ composer sbom      # CycloneDX SBOM
 
 ## Documentation
 
-- [SPEC-001: KaririCode\Serializer 2.0 — The Engine](docs/spec/SPEC-001-serialization-engine.md)
-- [SPEC-002: KaririCode\Serializer 2.0 — Format Reference](docs/spec/SPEC-002-format-reference.md)
+- [SPEC-001: KaririCode\Serializer 5 — The Engine](docs/spec/SPEC-001-serialization-engine.md)
+- [SPEC-002: KaririCode\Serializer 5 — Format Reference](docs/spec/SPEC-002-format-reference.md)
 - [Architecture decision records](docs/adr)
 - [4.0.1 combined quality record](docs/quality/QD-V4103-PATCH-4101.md)
 - [4.0.0 release evidence](docs/quality/QD-V4103-COMPLIANCE.md)
