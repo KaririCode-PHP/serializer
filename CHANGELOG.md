@@ -16,10 +16,10 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 - XML: reading a document that repeats an element takes time in line with the
   number of elements, not with its square.
 - All formats, `CanonicalJson` and `PlainData`: a long key that holds many
-  numbers, strings or arrays is no longer copied once per value to prepare an
-  error message. Data of 1 MB in this shape took several seconds, also when
-  reading with an observer. A written query string still repeats the name in
-  every pair, because the format does.
+  numbers, strings, enums or arrays is no longer copied once per value to
+  prepare an error message. Data of 1 MB in this shape took several seconds,
+  also when reading with an observer. A written query string still repeats the
+  name in every pair, because the format does.
 - Query strings: a name with tens of thousands of bracket pairs is refused as
   too deep, as the `depth` parameter promises, or nests when `depth` allows it.
   Before, it became one flat key. This is the one exception to the

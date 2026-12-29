@@ -10,6 +10,7 @@ use KaririCode\Serializer\Core\CanonicalJson;
 use KaririCode\Serializer\Core\PlainData;
 use KaririCode\Serializer\Core\SerializerEngine;
 use KaririCode\Serializer\Tests\Support\Node;
+use KaririCode\Serializer\Tests\Support\Plan;
 use KaririCode\Serializer\Tests\Support\ReflectionApplier;
 use KaririCode\Serializer\Tests\Support\ReflectionInspector;
 use PHPUnit\Framework\Attributes\CoversNothing;
@@ -85,6 +86,7 @@ final class CostGrowthTest extends TestCase
 
         yield 'JSON, nested lists' => [$nested, 'json'];
         yield 'JSON, lists under a long name' => [$namedLists, 'json'];
+        yield 'JSON, enums under a long name' => [static fn(int $size): array => [self::longName($size) => array_fill(0, $size, Plan::Free)], 'json'];
         yield 'XML, nested lists' => [$nested, 'xml'];
         yield 'XML, values under a long name' => [$named, 'xml'];
         yield 'XML, distinct names' => [static fn(int $size): array => array_fill_keys(array_map(static fn(int $i): string => "n{$i}", range(1, $size)), 1), 'xml'];

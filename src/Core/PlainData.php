@@ -112,7 +112,7 @@ final class PlainData
             // No variable keeps the parents beside $parents: the next frame would then copy every one of them.
             $branch = self::branch(value: $item, format: $format, place: [$parents, $key], ids: $ids);
             if ($branch === null) {
-                $plain[$key] = self::nonContainer(value: $item, format: $format, path: self::path([$parents, $key]));
+                $plain[$key] = self::nonContainer(value: $item, format: $format, place: [$parents, $key]);
                 continue;
             }
 
@@ -248,13 +248,14 @@ final class PlainData
         }
     }
 
-    private static function nonContainer(mixed $value, string $format, string $path): int|string
+    /** @param array{list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}>, array-key} $place the unfinished parents and the key of the value */
+    private static function nonContainer(mixed $value, string $format, array $place): int|string
     {
         return match (true) {
             $value instanceof BackedEnum => $value->value,
-            $value instanceof UnitEnum => throw UnencodableDataException::enumCaseWithoutValue(format: $format, path: $path, enum: $value::class),
-            is_object($value) => throw UnencodableDataException::objectNotPlain(format: $format, path: $path, class: $value::class),
-            default => throw UnencodableDataException::typeNotEncodable(format: $format, path: $path, givenType: get_debug_type($value)),
+            $value instanceof UnitEnum => throw UnencodableDataException::enumCaseWithoutValue(format: $format, path: self::path($place), enum: $value::class),
+            is_object($value) => throw UnencodableDataException::objectNotPlain(format: $format, path: self::path($place), class: $value::class),
+            default => throw UnencodableDataException::typeNotEncodable(format: $format, path: self::path($place), givenType: get_debug_type($value)),
         };
     }
 }
