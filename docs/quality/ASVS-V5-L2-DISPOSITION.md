@@ -1,6 +1,6 @@
 # ASVS 5.0 level 2 component disposition
 
-**Candidate:** `cc92f092c1d98a7cddea5fae158710377ce4813c`. **Review status:** incomplete.
+**Revision reviewed first:** `cc92f092c1d98a7cddea5fae158710377ce4813c`. **Review status at that revision:** incomplete, with one requirement blocked. The review of 4.0.0 below closed it: 31 component PASS, 222 NOT_APPLICABLE, none blocked.
 
 The scope is the Serializer PHP library, not the consuming deployment. The
 253 level 1/2 requirements are enumerated from the official ASVS 5.0 English
