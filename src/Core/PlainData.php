@@ -74,11 +74,10 @@ final class PlainData
      */
     private static function normalize(array $data, string $format, int $depth, bool $decoded): array
     {
-        $path = new KeyPath();
-        self::assertDepth(format: $format, place: [$path, ''], depth: $depth, level: 1);
-
         /** @var list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}> $parents */
         $parents = [];
+        self::assertLevel(format: $format, place: [$parents, ''], depth: $depth, level: 1);
+
         $keys = array_keys($data);
         $cursor = 0;
         $plain = [];
@@ -93,7 +92,6 @@ final class PlainData
 
                 $completed = $plain;
                 [$data, $keys, $cursor, $plain, $owner, $key] = array_pop($parents);
-                $path->leave();
                 self::releaseOwner(ids: $ids, owner: $owner);
                 $plain[$key] = $completed;
                 continue;
@@ -104,21 +102,21 @@ final class PlainData
             $item = $data[$key];
             if ($item === null || is_scalar($item)) {
                 if (is_float($item) && !is_finite($item) && !$decoded) {
-                    throw UnencodableDataException::floatNotFinite(format: $format, path: $path->to($key));
+                    throw UnencodableDataException::floatNotFinite(format: $format, path: self::path([$parents, $key]));
                 }
 
                 $plain[$key] = $item;
                 continue;
             }
 
-            $place = [$path, $key];
-            $branch = self::branch(value: $item, format: $format, place: $place, ids: $ids);
+            // No variable keeps the parents beside $parents: the next frame would then copy every one of them.
+            $branch = self::branch(value: $item, format: $format, place: [$parents, $key], ids: $ids);
             if ($branch === null) {
-                $plain[$key] = self::nonContainer(value: $item, format: $format, path: $path->to($key));
+                $plain[$key] = self::nonContainer(value: $item, format: $format, path: self::path([$parents, $key]));
                 continue;
             }
 
-            self::assertDepth(format: $format, place: $place, depth: $depth, level: count($parents) + 2);
+            self::assertLevel(format: $format, place: [$parents, $key], depth: $depth, level: count($parents) + 2);
 
             // Each unfinished parent owns at most one active object identity.
             [$child, $owner] = $branch;
@@ -126,7 +124,6 @@ final class PlainData
             $data = $child;
             $keys = array_keys($data);
             $cursor = 0;
-            $path->enter($key);
             $plain = [];
         }
     }
@@ -188,7 +185,22 @@ final class PlainData
     }
 
     /**
-     * @param array{KeyPath, array-key} $place the path of the container and the key in it
+     * The path of a value, from the keys of the unfinished parents and its own.
+     *
+     * @param array{list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}>, array-key} $place
+     */
+    private static function path(array $place): string
+    {
+        $path = '';
+        foreach ($place[0] as $parent) {
+            $path = self::join($path, $parent[5]);
+        }
+
+        return self::join($path, $place[1]);
+    }
+
+    /**
+     * @param array{list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}>, array-key} $place the unfinished parents and the key of the value
      * @param array<int, true> $ids active SerializableData object identities
      * @return array{array<array-key, mixed>, ?int}|null
      */
@@ -204,7 +216,7 @@ final class PlainData
 
         $id = spl_object_id($value);
         if (isset($ids[$id])) {
-            throw UnencodableDataException::referenceCycle(format: $format, path: $place[0]->to($place[1]));
+            throw UnencodableDataException::referenceCycle(format: $format, path: self::path($place));
         }
 
         $ids[$id] = true;
@@ -217,6 +229,14 @@ final class PlainData
     {
         if ($owner !== null) {
             unset($ids[$owner]);
+        }
+    }
+
+    /** @param array{list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}>, array-key} $place the unfinished parents and the key of the value */
+    private static function assertLevel(string $format, array $place, int $depth, int $level): void
+    {
+        if ($level > $depth) {
+            throw UnencodableDataException::nestsTooDeep(format: $format, path: self::path($place), depth: $depth);
         }
     }
 
