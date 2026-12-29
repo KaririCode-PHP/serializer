@@ -161,12 +161,14 @@ They do not supersede Specification §24 or authorize release with a failed
 security gate. This policy implements the documentation requirement of
 ASVS 5.0 V15.1.1; V15.2.1 requires separate evidence against these dates.
 
-- Runtime dependencies are `kariricode/contract` and
-  `kariricode/exception`, plus the dom, libxml and mbstring extensions;
-  `kariricode/property-inspector` is suggested. No network, file or
-  process access.
+- Runtime dependencies are `kariricode/contract` (shared interfaces) and
+  `kariricode/exception` (the bases of the exceptions), plus the PHP
+  extensions dom and libxml (XML) and mbstring (character encodings).
+  `kariricode/property-inspector` is suggested, for the `#[Serialize]`
+  attributes. No network, file or process access.
 - `composer.lock` is committed, resolved from Packagist with a clean
-  Composer home, with no path repository.
+  Composer home, with no path repository. `devkit.lock`, the lock of the
+  toolchain, is committed too.
 - `composer security` validates the manifest and the lock, audits the
   runtime lock and the toolchain lock (`.kcode/composer.lock`) for
   advisories, scans the tree for secrets and runs the fail-closed suite.
