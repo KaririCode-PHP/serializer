@@ -6,7 +6,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
-## [5.1.0] - 2026-12-28
+## [5.1.0] - 2026-12-29
 
 ### Security
 
