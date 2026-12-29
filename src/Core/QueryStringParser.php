@@ -86,33 +86,48 @@ final class QueryStringParser
 
     /**
      * Places the value under the segments inside what the name already
-     * holds: an empty segment appends, a value in the way is replaced. It
-     * writes through a reference, because a copy of what was read so far
-     * for each pair would cost the square of the number of pairs.
+     * holds: an empty segment appends, a value in the way is replaced.
+     * Each array on the way leaves its parent before it changes and goes
+     * back afterwards. With a second owner PHP would copy it for each pair,
+     * which costs the square of the number of pairs; a reference would
+     * avoid that as well, but it would stay in the result.
      *
      * @param array<array-key, mixed> $data
      * @param non-empty-list<string>  $path
      */
     private static function place(array &$data, array $path, string $value, string $format): void
     {
-        $name = array_shift($path);
-        $place = &$data[$name];
+        $key = array_shift($path);
+        $place = $data;
+        $data = [];
+        /** @var list<array{array<array-key, mixed>, array-key}> $parents */
+        $parents = [];
 
         foreach ($path as $segment) {
-            if (!is_array($place)) {
-                $place = [];
-            }
+            /** @var mixed $child Psalm reports MixedAssignment for mixed values (E-077) */
+            $child = $place[$key] ?? null;
+            $place[$key] = null;
+            $parents[] = [$place, $key];
+            $place = is_array($child) ? $child : [];
+            $child = null;
+            $key = $segment;
 
             if ($segment === '') {
                 self::assertAppendAllowed(array: $place, format: $format);
                 $place[] = null;
-                $segment = array_key_last($place);
+                $key = array_key_last($place);
             }
-
-            $place = &$place[$segment];
         }
 
-        $place = $value;
+        $place[$key] = $value;
+
+        while ($parents !== []) {
+            [$parent, $key] = array_pop($parents);
+            $parent[$key] = $place;
+            $place = $parent;
+        }
+
+        $data = $place;
     }
 
     /** @param array<array-key, mixed> $array */

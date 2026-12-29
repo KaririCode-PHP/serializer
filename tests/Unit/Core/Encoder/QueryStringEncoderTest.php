@@ -152,6 +152,24 @@ final class QueryStringEncoderTest extends TestCase
     }
 
     #[Test]
+    public function arraysBuiltFromTheResultDoNotChangeIt(): void
+    {
+        $data = self::engine()->deserialize('a=1&b[]=2&b[]=3', 'query_string');
+        $list = $data['b'];
+        self::assertIsArray($list);
+
+        // array_pad() takes over what an array holds, so a reference would connect both.
+        $padded = array_pad($data, 3, null);
+        $padded['a'] = 'changed';
+        $longer = array_pad($list, 3, null);
+        $longer[0] = 'changed';
+
+        self::assertSame(['a' => 'changed', 'b' => ['2', '3'], 0 => null], $padded);
+        self::assertSame(['changed', '3', null], $longer);
+        self::assertSame(['a' => '1', 'b' => ['2', '3']], $data);
+    }
+
+    #[Test]
     public function aDepthOfOneAllowsNoBrackets(): void
     {
         $this->expectException(MalformedPayloadException::class);
