@@ -76,7 +76,7 @@ final class PlainData
     {
         /** @var list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}> $parents */
         $parents = [];
-        self::assertLevel(format: $format, place: [$parents, ''], depth: $depth, level: 1);
+        self::assertLevel(format: $format, parents: $parents, key: null, depth: $depth);
 
         $keys = array_keys($data);
         $cursor = 0;
@@ -100,23 +100,23 @@ final class PlainData
             $key = $keys[$cursor++];
             /** @var mixed $item Psalm reports MixedAssignment for narrowed mixed values (E-077) */
             $item = $data[$key];
-            if ($item === null || is_scalar($item)) {
-                if (is_float($item) && !is_finite($item) && !$decoded) {
-                    throw UnencodableDataException::floatNotFinite(format: $format, path: self::path([$parents, $key]));
-                }
+            if (is_float($item)) {
+                self::checkFloat(value: $item, decoded: $decoded, format: $format, place: [$parents, $key]);
+            }
 
+            if ($item === null || is_scalar($item)) {
                 $plain[$key] = $item;
                 continue;
             }
 
             // No variable keeps the parents beside $parents: the next frame would then copy every one of them.
-            $branch = self::branch(value: $item, format: $format, place: [$parents, $key], ids: $ids);
+            $branch = is_array($item) ? [$item, null] : self::objectBranch(value: $item, format: $format, place: [$parents, $key], ids: $ids);
             if ($branch === null) {
                 $plain[$key] = self::nonContainer(value: $item, format: $format, place: [$parents, $key]);
                 continue;
             }
 
-            self::assertLevel(format: $format, place: [$parents, $key], depth: $depth, level: count($parents) + 2);
+            self::assertLevel(format: $format, parents: $parents, key: $key, depth: $depth);
 
             // Each unfinished parent owns at most one active object identity.
             [$child, $owner] = $branch;
@@ -204,12 +204,8 @@ final class PlainData
      * @param array<int, true> $ids active SerializableData object identities
      * @return array{array<array-key, mixed>, ?int}|null
      */
-    private static function branch(mixed $value, string $format, array $place, array &$ids): ?array
+    private static function objectBranch(mixed $value, string $format, array $place, array &$ids): ?array
     {
-        if (is_array($value)) {
-            return [$value, null];
-        }
-
         if ($value instanceof BackedEnum || !$value instanceof SerializableData) {
             return null;
         }
@@ -233,10 +229,18 @@ final class PlainData
     }
 
     /** @param array{list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}>, array-key} $place the unfinished parents and the key of the value */
-    private static function assertLevel(string $format, array $place, int $depth, int $level): void
+    private static function checkFloat(float $value, bool $decoded, string $format, array $place): void
     {
-        if ($level > $depth) {
-            throw UnencodableDataException::nestsTooDeep(format: $format, path: self::path($place), depth: $depth);
+        if (!$decoded && !is_finite($value)) {
+            throw UnencodableDataException::floatNotFinite(format: $format, path: self::path($place));
+        }
+    }
+
+    /** @param list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}> $parents */
+    private static function assertLevel(string $format, array $parents, int|string|null $key, int $depth): void
+    {
+        if (count($parents) + ($key === null ? 1 : 2) > $depth) {
+            throw UnencodableDataException::nestsTooDeep(format: $format, path: self::path([$parents, $key ?? '']), depth: $depth);
         }
     }
 
