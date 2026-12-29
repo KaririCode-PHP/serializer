@@ -26,7 +26,7 @@ final class ActiveArrayReferences
     private array $active = [];
 
     /** @param array<array-key, mixed> $data */
-    public function claim(array $data, int|string $key, string $path, string $format): ?string
+    public function claim(array $data, int|string $key, KeyPath $path, string $format): ?string
     {
         $id = ReflectionReference::fromArrayElement($data, $key)?->getId();
         if ($id === null) {
@@ -34,7 +34,7 @@ final class ActiveArrayReferences
         }
 
         if (isset($this->active[$id])) {
-            throw UnencodableDataException::referenceCycle(format: $format, path: $path);
+            throw UnencodableDataException::referenceCycle(format: $format, path: $path->to($key));
         }
 
         $this->active[$id] = true;

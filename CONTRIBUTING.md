@@ -1,7 +1,7 @@
 # Contributing to KaririCode Serializer
 
 Part of the KaririCode Framework. Contributions follow **ARFA 1.3 (Level 1)**
-and the current [KaririCode Specification V4.10.3](https://github.com/KaririCode-PHP/specification/tree/f59288c5ddefe818ded1db41fed4fe1a9058468b).
+and the current [KaririCode Specification V4.11.0](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0).
 A pull request is mergeable only after its exact candidate satisfies all
 applicable gates. `composer check` alone is not release admission.
 
@@ -9,7 +9,7 @@ applicable gates. `composer check` alone is not release admission.
 
 - PHP 8.4+ with the dom, libxml and mbstring extensions, and Composer 2
 - [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`)
-  1.14.0, verified against its signed tag, pinned source commit, published
+  1.15.0, verified against its signed tag, pinned source commit, published
   SHA-256 and build attestation using the CI installer; pcov or Xdebug for
   mutation testing
 
@@ -24,7 +24,7 @@ cd serializer
 composer install     # the runtime dependencies, from composer.lock
 kcode init           # the toolchain pinned in devkit.php, into .kcode/ (ADR-007)
 composer check       # cs-check, phpstan, psalm, complexity, the three suites, mutation
-composer security    # validate, audit of both locks, secret scan
+composer security    # validate, audit of both locks, secret scan, fail-closed suite
 ```
 
 ## Quality Gates
@@ -38,7 +38,7 @@ composer security    # validate, audit of both locks, secret scan
 | PER Coding Style | `composer cs-check` (`composer cs-fix` to apply) | 0 files to fix |
 | Complexity (§13) | `composer complexity` (`kcode complexity`) | cyclomatic ≤ 10, nesting ≤ 3, parameters ≤ 4; `tools/complexity-baseline.json` may only shrink |
 | Mutation testing | `composer mutation` | MSI ≥ 80 and covered MSI ≥ 80 |
-| Security | `composer security` (`kcode secret:scan`) | valid manifest and lock, no advisories in either lock, no secrets |
+| Security | `composer security` (`kcode secret:scan`) | valid manifest and lock, no advisories in either lock, no secrets, the fail-closed suite (`kcode test --group=fail-closed`) OK |
 | SBOM | `composer sbom` (`kcode sbom`) | CycloneDX 1.5 written to `sbom.cdx.json` |
 
 A surviving mutant is either killed with a test or documented as equivalent
@@ -67,7 +67,7 @@ are preserved under `docs/quality/`.
 7. Every exception carries a code from block 3500–3599 and implements
    `Exception\SerializerException` (ADR-004); `src` throws no SPL
    exception, and messages never quote values or payload text.
-8. Calls with three or more arguments name them (Spec V4.10.3 §30).
+8. Calls with three or more arguments name them (Spec V4.11.0 §30).
 9. A new built-in format gets an encoder in `Core/Encoder/`, a registration
    in `InMemoryEncoderRegistry::withDefaults()`, a section in SPEC-002
    and a suite with what it writes, reads, refuses and round-trips.
@@ -75,7 +75,7 @@ are preserved under `docs/quality/`.
 ### Documentation
 
 - Every type has a docblock with its role, preconditions, thread safety,
-  side effects, an example and references (Spec V4.10.3 §17).
+  side effects, an example and references (Spec V4.11.0 §17).
 - No tautological docs ("Gets the…", "Serializes the…", "Represents a…")
   and no `{@inheritDoc}`.
 

@@ -23,7 +23,9 @@ use UnitEnum;
 // ─────────────────────────────────────────────────────────────────────
 
 /**
- * Reads an object's #[Serialize] properties through a kariricode/contract
+ * Publishes the chosen fields of a DTO and fills a DTO from a payload, so
+ * a field leaves or enters the application only where its class says so. It
+ * reads an object's #[Serialize] properties through a kariricode/contract
  * PropertyInspector and serializes them under their wire names, nested
  * objects that declare #[Serialize] included; hydrate() reads the
  * target's declarations from its class (SerializedProperties::of(), so
@@ -34,7 +36,8 @@ use UnitEnum;
  * (kariricode/property-inspector ^4.0 is the suggested implementation).
  * Only declared properties are read or written, so a payload cannot set
  * a property nobody opted in (mass assignment); groups narrow
- * that further per call.
+ * that further per call, and a call without groups covers every declared
+ * property, grouped ones included.
  *
  * Preconditions: the object's class declares at least one #[Serialize]
  * property, or InvalidAttributeException is thrown. A value must fit its
@@ -162,11 +165,11 @@ final readonly class AttributeSerializer
      */
     private function collect(array $data, array $walk, int $depth, int $root): array
     {
-        /** @var list<array{array<array-key, mixed>, list<array-key>, int, string, array<array-key, mixed>, ?int, array-key}> $parents */
+        /** @var list<array{array<array-key, mixed>, list<array-key>, int, array<array-key, mixed>, ?int, array-key}> $parents */
         $parents = [];
         $keys = array_keys($data);
         $cursor = 0;
-        $path = '';
+        $path = new KeyPath();
         $plain = [];
         /** @var array<int, true> $ids */
         $ids = [$root => true];
@@ -178,7 +181,8 @@ final readonly class AttributeSerializer
                 }
 
                 $completed = $plain;
-                [$data, $keys, $cursor, $path, $plain, $owner, $key] = array_pop($parents);
+                [$data, $keys, $cursor, $plain, $owner, $key] = array_pop($parents);
+                $path->leave();
                 if ($owner !== null) {
                     unset($ids[$owner]);
                 }
@@ -189,33 +193,33 @@ final readonly class AttributeSerializer
             $key = $keys[$cursor++];
             /** @var mixed $value Psalm reports MixedAssignment for narrowed mixed values (E-077) */
             $value = $data[$key];
-            $at = PlainData::join($path, $key);
-            $branch = $this->branch(value: $value, walk: $walk, path: $at, ids: $ids);
+            $branch = $this->branch(value: $value, walk: $walk, place: [$path, $key], ids: $ids);
             if ($branch === null) {
                 $plain += [$key => $value];
                 continue;
             }
 
             if (count($parents) + 2 > $depth) {
-                throw UnencodableDataException::nestsTooDeep(format: $walk[0], path: $at, depth: $depth);
+                throw UnencodableDataException::nestsTooDeep(format: $walk[0], path: $path->to($key), depth: $depth);
             }
 
             [$child, $owner] = $branch;
-            $parents[] = [$data, $keys, $cursor, $path, $plain, $owner, $key];
+            $parents[] = [$data, $keys, $cursor, $plain, $owner, $key];
             $data = $child;
             $keys = array_keys($data);
             $cursor = 0;
-            $path = $at;
+            $path->enter($key);
             $plain = [];
         }
     }
 
     /**
      * @param array{string, list<string>} $walk
+     * @param array{KeyPath, array-key} $place the path of the container and the key in it
      * @param array<int, true> $ids
      * @return array{array<array-key, mixed>, ?int}|null
      */
-    private function branch(mixed $value, array $walk, string $path, array &$ids): ?array
+    private function branch(mixed $value, array $walk, array $place, array &$ids): ?array
     {
         if (is_array($value)) {
             return [$value, null];
@@ -227,7 +231,7 @@ final readonly class AttributeSerializer
 
         $id = spl_object_id($value);
         if (isset($ids[$id])) {
-            throw UnencodableDataException::referenceCycle(format: $walk[0], path: $path);
+            throw UnencodableDataException::referenceCycle(format: $walk[0], path: $place[0]->to($place[1]));
         }
 
         $properties = $this->inspect($value, $walk[1]);

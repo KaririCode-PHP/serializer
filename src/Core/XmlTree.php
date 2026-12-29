@@ -82,19 +82,14 @@ final class XmlTree
         }
 
         $map = trim($text) === '' ? $attributes : $attributes + ['#' => $text];
-        $lists = [];
+        $values = [];
 
         foreach ($children as [$name, $value]) {
-            if (!array_key_exists($name, $map)) {
-                $map[$name] = $value;
-            } elseif ($lists[$name] ?? false) {
-                /** @var list<mixed> $list the analysers do not narrow a value from the flag kept for its key in another array (E-077) */
-                $list = $map[$name];
-                $map[$name] = [...$list, $value];
-            } else {
-                $map[$name] = [$map[$name], $value];
-                $lists[$name] = true;
-            }
+            $values[$name][] = $value;
+        }
+
+        foreach ($values as $name => $repeated) {
+            $map[$name] = count($repeated) === 1 ? $repeated[0] : $repeated;
         }
 
         return $map;

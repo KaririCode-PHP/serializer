@@ -6,6 +6,45 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.1.0] - 2026-12-29
+
+### Security
+
+- Query strings: reading takes time in line with the number of names. Before,
+  it grew with the square of that number, and a query string of 1 MB could hold
+  a worker for minutes.
+- XML: reading a document that repeats an element takes time in line with the
+  number of elements, not with its square.
+- All formats, `CanonicalJson` and `PlainData`: a long key that holds many
+  numbers, strings, enums or arrays is no longer copied once per value to
+  prepare an error message. Data of 1 MB in this shape took several seconds,
+  also when reading with an observer. A written query string still repeats the
+  name in every pair, because the format does.
+- Query strings: a name with tens of thousands of bracket pairs is refused as
+  too deep, as the `depth` parameter promises, or nests when `depth` allows it.
+  Before, it became one flat key. This is the one exception to the
+  compatibility promise in this version (ADR-008).
+
+### Fixed
+
+- CSV: a null or an empty string in a record with one field is written as two
+  enclosures (`""`). Before, it was a blank line, and the record was missing
+  when the file was read back.
+
+### Changed
+
+- For the development of this package only: `composer security` also runs the
+  tests in which hostile input must end in a refusal.
+
+### Documentation
+
+- SECURITY.md and the README name the costs that remain: many attributes on one
+  XML element and very many different names in one XML document, which come from
+  libxml, and names chosen to collide in PHP's hash table.
+- The README names more limits: what each format loses on the way back, that a
+  parameter name a format does not know is ignored, and that a call without
+  groups covers every declared property.
+
 ## [5.0.0] - 2026-12-28
 
 ### Breaking changes

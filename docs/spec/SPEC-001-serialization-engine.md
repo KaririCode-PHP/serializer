@@ -1,7 +1,7 @@
-# SPEC-001: KaririCode\Serializer 4.0 — The Engine
+# SPEC-001: KaririCode\Serializer 5 — The Engine
 
-- **Version:** 4.0.0 candidate
-- **Standards:** KaririCode Specification 4.10.0 target; ARFA 1.3 level 1 (Structural); OWASP ASVS 5.0 level 2 target; admission pending
+- **Version:** 5.1.0
+- **Standards:** KaririCode Specification 4.11.0; ARFA 1.3 level 1 (Core); OWASP ASVS 5.0 level 2
 - **Error code block:** SER 3500–3599 (ADR-004)
 
 ## 1. Purpose
@@ -130,9 +130,8 @@ call's parameters over it.
 ## 6. Results, Configuration and Events
 
 `SerializationResult(data, payload, format)`, with `payloadSize()` in
-bytes. The 4.0.0 maintainer-approved snapshot refinement (2026-12-27)
-requires a detached, normalized view rather than the caller's original
-data. `serialize()` normalizes once before the started event, writes
+bytes. Since 4.0.0, `data` is a detached, normalized view rather than
+the caller's original data. `serialize()` normalizes once before the started event, writes
 that snapshot and returns the same result object delivered in its
 completed event. Backed enums and SerializableData maps follow §3.
 Caller-held references and mutable objects cannot change it later.

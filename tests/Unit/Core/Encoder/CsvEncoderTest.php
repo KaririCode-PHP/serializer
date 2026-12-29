@@ -46,6 +46,9 @@ final class CsvEncoderTest extends TestCase
         yield 'nothing, even with a byte order mark' => [[], ['bom' => true], ''];
         yield 'list keys as the header' => [[['x', 'y']], [], "0,1\r\nx,y\r\n"];
         yield 'formulas escaped' => [[['=a' => '=1+1', 'b' => '+1', 'c' => '-1', 'd' => '@x', 'e' => "\tx", 'f' => "\rx", 'g' => -1, 'h' => '', 'i' => "\0x"]], ['escape_formulas' => true], "'=a,b,c,d,e,f,g,h,i\r\n'=1+1,'+1,'-1,'@x,'\tx,\"'\rx\",-1,,'\0x\r\n"];
+        yield 'an empty field alone in its record' => [[['a' => ''], ['a' => null], ['a' => 'x']], [], "a\r\n\"\"\r\n\"\"\r\nx\r\n"];
+        yield 'an empty header name alone' => [[['' => 'x']], [], "\"\"\r\nx\r\n"];
+        yield 'empty fields beside others stay unquoted' => [[['a' => '', 'b' => null]], [], "a,b\r\n,\r\n"];
         yield 'formulas kept unless asked' => [[['a' => '=1+1']], [], "a\r\n=1+1\r\n"];
     }
 
@@ -213,6 +216,43 @@ final class CsvEncoderTest extends TestCase
         foreach ([[], ['line_break' => "\n"], ['bom' => true], ['separator' => ';', 'enclosure' => "'"]] as $parameters) {
             self::assertSame($records, $engine->deserialize($engine->serialize($records, 'csv', $parameters)->payload, 'csv', $parameters));
         }
+    }
+
+    /**
+     * @return iterable<string, array{list<array<array-key, string>>, array<string, mixed>}>
+     */
+    public static function emptyValuesInOneColumn(): iterable
+    {
+        yield 'under a header' => [[['a' => '1'], ['a' => ''], ['a' => '3']], []];
+        yield 'without a header' => [[['1'], [''], ['3']], ['header' => false]];
+        yield 'with another enclosure' => [[['a' => ''], ['a' => '2']], ['enclosure' => "'"]];
+        yield 'with line feeds' => [[['a' => ''], ['a' => '2']], ['line_break' => "\n"]];
+        yield 'with a byte order mark' => [[[''], ['2']], ['header' => false, 'bom' => true]];
+        yield 'with formulas escaped' => [[['a' => ''], ['a' => '2']], ['escape_formulas' => true]];
+        yield 'several records in a row, up to the last' => [[['a' => ''], ['a' => ''], ['a' => '']], []];
+        yield 'under an empty header name' => [[['' => 'x'], ['' => '']], []];
+    }
+
+    // A blank line is skipped on reading, so an empty record has to be written as something else.
+    /**
+     * @param list<array<array-key, string>> $records
+     * @param array<string, mixed>           $parameters
+     */
+    #[Test]
+    #[DataProvider('emptyValuesInOneColumn')]
+    public function aRecordWithOneEmptyFieldReadsBack(array $records, array $parameters): void
+    {
+        $engine = self::engine();
+
+        self::assertSame($records, $engine->deserialize($engine->serialize($records, 'csv', $parameters)->payload, 'csv', $parameters));
+    }
+
+    #[Test]
+    public function aNullAloneInItsRecordReadsBackAsAnEmptyString(): void
+    {
+        $engine = self::engine();
+
+        self::assertSame([['a' => ''], ['a' => '1']], $engine->deserialize($engine->serialize([['a' => null], ['a' => 1]], 'csv')->payload, 'csv'));
     }
 
     #[Test]

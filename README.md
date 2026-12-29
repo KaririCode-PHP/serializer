@@ -223,7 +223,9 @@ JSON payload keeps all its digits.
 ## Formats and parameters
 
 Parameters go per call (`serialize($data, $format, $parameters)`) and
-are checked: a wrong type or value throws `InvalidFormatException`.
+are checked: a wrong type or value throws `InvalidFormatException`. A name
+that the format does not know is ignored, so check the spelling: `escape_formula`
+instead of `escape_formulas` leaves the formulas in the file.
 
 | Format | Parameters | Reads back as |
 |---|---|---|
@@ -345,7 +347,9 @@ $input = $serializer->hydrate($validatedArray, new CustomerInput());
 
 - Only declared properties are read or written: a payload cannot set
   `passwordHash` (mass assignment). Groups narrow a call further; a
-  property without groups belongs to every call.
+  property without groups belongs to every call. A call without groups covers
+  every declared property, those of `admin` included: name the group wherever a
+  field must not leave.
 - `deserialize()` and `hydrate()` return a copy of the target with the
   payload's values (the target itself when nothing applied). Keys no
   declared property maps to are ignored; properties the payload lacks
@@ -436,10 +440,21 @@ declared one.
 - The default container depth is 512, counted from root level 1, and can
   be configured as described under [formats and parameters](#formats-and-parameters).
   The strict reader and canonical writer use iterative traversal; a lower
-  caller-selected depth is appropriate for smaller payloads.
+  caller-selected depth is appropriate for smaller payloads. Keep a raised
+  limit in the thousands: PHP itself releases nested arrays recursively and
+  needs stack for every level.
 - Bound the incoming payload size before parsing. `readObserved()` additionally
   requires positive `maxInputBytes` and `maxObservationWork` limits; the
   caller remains responsible for business validation and authorization.
+- With libxml 2.9, reading an XML element takes time that grows with the square of its number of attributes; with libxml 2.13 it does not. Writing many attributes on one element has this cost with both. Bound their number when the data comes from outside. libxml 2.9 also needs seconds for a document of several megabytes that uses hundreds of thousands of different names.
+- Names chosen to collide in PHP's hash table make reading slow in every format that turns names into keys, as with `json_decode()`. `max_input_vars` does not limit query strings here, so bound the size of the body or the number of names.
+- `json` keeps the last of two equal names, as `json_decode()` does, unless a call passes `strict`. `AttributeSerializer::deserialize()` takes no format parameters; to read a DTO strictly, call the engine with `strict` and pass the array to `hydrate()`.
+- `depth` does not apply to reading XML, where libxml's own nesting limit does.
+- CSV formula escaping is off by default because it changes the data: pass `escape_formulas` for files that people open in a spreadsheet.
+- CSV has no form for a record without fields: it is written as a blank line, which reading skips. A byte order mark that is part of the first field is dropped on reading.
+- Reading XML gives an empty string for an empty array, and drops `xmlns` attributes and text that is only whitespace beside attributes or child elements.
+- XML, CSV and query strings carry no types: they read back as strings, and a null reads back as an empty string. A list of DTOs hydrates as arrays, not as objects.
+- Payloads are read and written whole, in memory; there is no streaming API.
 - Only plain data is serialized: objects must be converted first, and data a format cannot hold is refused rather than dropped ([ADR-002](docs/adr/ADR-002-plain-data-or-a-refusal.md)).
 - XML is read without document types: a document that relies on a DTD or entities is refused ([ADR-005](docs/adr/ADR-005-xml-without-document-types.md)).
 - `CanonicalJson` writes every number as a double, as RFC 8785 does: `1` and `1.0` share one text, and an integer that a double does not keep, such as 9007199254740993, is refused, so send it as a string ([ADR-010](docs/adr/ADR-010-strict-json-and-one-canonical-text.md)).
@@ -478,7 +493,7 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 ## Conformance
 
 The 5.x line declares KaririCode Specification 4.11.0, ARFA 1.3
-level 1 and ASVS 5.0 level 2. See the [4.11.0 migration quality record](docs/quality/QD-V4110-COMPLIANCE.md) for measured evidence and admission status, and the [ASVS security mapping](SECURITY.md#asvs-50). The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
+level 1 and ASVS 5.0 level 2. See the [quality record of this version](docs/quality/QD-V4110-COMPLIANCE.md) for the measured evidence, and the [ASVS security mapping](SECURITY.md#asvs-50). The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
 records the historical measured candidate and its independent evidence.
 The [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
 identifies the measured source and separates local, hosted and independent
@@ -516,6 +531,12 @@ Serializer 5.0.0 requires Exception ^3.0.1. Applications using
 Serializer 4.x must upgrade their other Exception consumers to the maintained
 3.x line before installing 5.x. Serializer API signatures, exception codes,
 serialization behavior and canonical bytes are unchanged by this migration.
+Version 5.1.0 changes two results. An empty value in a CSV record of one field
+is written as `""`, not as a blank line, which reading skips. And a query-string
+name that nests deeper than `depth` is refused in every case: up to 5.0.0, a name
+with tens of thousands of bracket pairs was read as one flat key. That refusal is
+the one exception to the promise below
+([ADR-008](docs/adr/ADR-008-csv-and-query-strings-without-losses.md)).
 
 Version 4.0.1 is a patch within the 4.x API;
 its two traversal optimizations do not change public signatures, canonical
@@ -541,15 +562,15 @@ kcode init         # the toolchain pinned in devkit.php, into .kcode/
 composer check     # quality, complexity, tests and mutation
 composer test      # the test suites
 composer mutation  # mutation testing
-composer security  # Composer audit and the secret scan
+composer security  # Composer audit, the secret scan and the fail-closed tests
 composer perf-cachegrind  # the instructions of writing and reading a payload, where Valgrind is installed (ADR-009)
 composer sbom      # CycloneDX SBOM
 ```
 
 ## Documentation
 
-- [SPEC-001: KaririCode\Serializer 2.0 — The Engine](docs/spec/SPEC-001-serialization-engine.md)
-- [SPEC-002: KaririCode\Serializer 2.0 — Format Reference](docs/spec/SPEC-002-format-reference.md)
+- [SPEC-001: KaririCode\Serializer 5 — The Engine](docs/spec/SPEC-001-serialization-engine.md)
+- [SPEC-002: KaririCode\Serializer 5 — Format Reference](docs/spec/SPEC-002-format-reference.md)
 - [Architecture decision records](docs/adr)
 - [4.0.1 combined quality record](docs/quality/QD-V4103-PATCH-4101.md)
 - [4.0.0 release evidence](docs/quality/QD-V4103-COMPLIANCE.md)

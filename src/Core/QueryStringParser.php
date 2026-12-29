@@ -53,76 +53,81 @@ final class QueryStringParser
             }
 
             $parts = explode(separator: '=', string: $pair, limit: 2);
-            [$name, $segments] = self::path(name: urldecode($parts[0]), depth: $depth, format: $format);
-            $data = array_replace($data, [$name => self::nest(current: $data[$name] ?? null, segments: $segments, value: urldecode($parts[1] ?? ''), format: $format)]);
+            $path = self::path(name: urldecode($parts[0]), depth: $depth, format: $format);
+            self::place(data: $data, path: $path, value: urldecode($parts[1] ?? ''), format: $format);
         }
 
         return $data;
     }
 
     /**
-     * @return array{string, list<string>} the name, and one segment per bracket pair after it
+     * @return non-empty-list<string> the name, and one segment per bracket pair after it
      */
     private static function path(string $name, int $depth, string $format): array
     {
-        if (preg_match(pattern: '/\A([^\[]+)((?:\[[^\[\]]*\])+)\z/', subject: $name, matches: $match) !== 1) {
-            return [$name, []];
+        $open = (int) strpos($name, '[');
+
+        if ($open === 0 || !str_ends_with($name, ']')) {
+            return [$name];
         }
 
-        preg_match_all(pattern: '/\[([^\[\]]*)\]/', subject: $match[2], matches: $segments);
-        $names = $segments[1];
+        $inside = substr(string: $name, offset: $open + 1, length: -1);
+
+        // A bracket left after the ones between two segments is unbalanced.
+        if (strpbrk(str_replace(search: '][', replace: '', subject: $inside), '[]') !== false) {
+            return [$name];
+        }
 
         // The name is the first level, each bracket pair one more.
-        return count($names) < $depth
-            ? [$match[1], $names]
+        return substr_count($inside, '][') + 1 < $depth
+            ? [substr(string: $name, offset: 0, length: $open), ...explode('][', $inside)]
             : throw MalformedPayloadException::queryNestsTooDeep(format: $format, depth: $depth);
     }
 
     /**
      * Places the value under the segments inside what the name already
      * holds: an empty segment appends, a value in the way is replaced.
+     * Each array on the way leaves its parent before it changes and goes
+     * back afterwards. With a second owner PHP would copy it for each pair,
+     * which costs the square of the number of pairs; a reference would
+     * avoid that as well, but it would stay in the result.
      *
-     * @param list<string> $segments
-     *
-     * @return string|array<array-key, mixed>
+     * @param array<array-key, mixed> $data
+     * @param non-empty-list<string>  $path
      */
-    private static function nest(mixed $current, array $segments, string $value, string $format): string|array
+    private static function place(array &$data, array $path, string $value, string $format): void
     {
-        if ($segments === []) {
-            return $value;
-        }
-
-        $last = array_pop($segments);
-        /** @var list<array{array<array-key, mixed>, string}> $parents */
+        $key = array_shift($path);
+        $place = $data;
+        $data = [];
+        /** @var list<array{array<array-key, mixed>, array-key}> $parents */
         $parents = [];
-        $array = is_array($current) ? $current : [];
 
-        // Descend once, retaining each unfinished parent instead of consuming
-        // call frames and copying the remaining path at every level.
-        foreach ($segments as $segment) {
-            $parents[] = [$array, $segment];
-            $array = self::nextBranch(array: $array, segment: $segment, format: $format);
-        }
+        foreach ($path as $segment) {
+            /** @var mixed $child Psalm reports MixedAssignment for mixed values (E-077) */
+            $child = $place[$key] ?? null;
+            $place[$key] = null;
+            $parents[] = [$place, $key];
+            $place = is_array($child) ? $child : [];
+            $child = null;
+            $key = $segment;
 
-        $segment = $last;
-        if ($segment === '') {
-            self::assertAppendAllowed(array: $array, format: $format);
-        }
-        $nested = $value;
-        while (true) {
             if ($segment === '') {
-                $array[] = $nested;
-                $nested = $array;
-            } else {
-                $nested = array_replace($array, [$segment => $nested]);
+                self::assertAppendAllowed(array: $place, format: $format);
+                $place[] = null;
+                $key = array_key_last($place);
             }
-
-            if ($parents === []) {
-                return $nested;
-            }
-
-            [$array, $segment] = array_pop($parents);
         }
+
+        $place[$key] = $value;
+
+        while ($parents !== []) {
+            [$parent, $key] = array_pop($parents);
+            $parent[$key] = $place;
+            $place = $parent;
+        }
+
+        $data = $place;
     }
 
     /** @param array<array-key, mixed> $array */
@@ -131,26 +136,5 @@ final class QueryStringParser
         if (array_key_exists(PHP_INT_MAX, $array)) {
             throw MalformedPayloadException::queryAppendsPastTheLastKey($format);
         }
-    }
-
-    /**
-     * @param array<array-key, mixed> $array
-     * @return array<array-key, mixed>
-     */
-    private static function nextBranch(array $array, string $segment, string $format): array
-    {
-        if ($segment === '') {
-            self::assertAppendAllowed(array: $array, format: $format);
-
-            return [];
-        }
-
-        return self::arrayBranch($array[$segment] ?? null);
-    }
-
-    /** @return array<array-key, mixed> */
-    private static function arrayBranch(mixed $value): array
-    {
-        return is_array($value) ? $value : [];
     }
 }

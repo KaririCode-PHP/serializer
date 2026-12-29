@@ -101,6 +101,7 @@ final class QueryStringEncoderTest extends TestCase
         yield 'empty pairs skipped' => ['&a=1&&b=2&', ['a' => '1', 'b' => '2']];
         yield 'an equals sign in the value' => ['a=b=c', ['a' => 'b=c']];
         yield 'unbalanced brackets are part of the name' => ['a[b=1&c]d=2', ['a[b' => '1', 'c]d' => '2']];
+        yield 'a closing bracket alone is part of the name' => ['ab]=1&[]=2', ['ab]' => '1', '[]' => '2']];
         yield 'brackets first are part of the name' => ['[a]=1', ['[a]' => '1']];
         yield 'text after brackets is part of the name' => ['a[b]c=1', ['a[b]c' => '1']];
         yield 'numeric names become integer keys' => ['0=x&1=y&a[2]=z', [0 => 'x', 1 => 'y', 'a' => [2 => 'z']]];
@@ -138,6 +139,34 @@ final class QueryStringEncoderTest extends TestCase
         $this->expectExceptionMessage('[SER_3522] The "query_string" payload is malformed: a name nests deeper than the depth limit (2).');
 
         $engine->deserialize('a[b][c]=1', 'query_string', ['depth' => 2]);
+    }
+
+    #[Test]
+    #[Group('fail-closed')]
+    public function aNameWithVeryManyBracketsIsRefusedAsTooDeep(): void
+    {
+        $this->expectException(MalformedPayloadException::class);
+        $this->expectExceptionMessage('a name nests deeper than the depth limit (512)');
+
+        self::engine()->deserialize('a' . str_repeat('[x]', 200_000) . '=1', 'query_string');
+    }
+
+    #[Test]
+    public function arraysBuiltFromTheResultDoNotChangeIt(): void
+    {
+        $data = self::engine()->deserialize('a=1&b[]=2&b[]=3', 'query_string');
+        $list = $data['b'];
+        self::assertIsArray($list);
+
+        // array_pad() takes over what an array holds, so a reference would connect both.
+        $padded = array_pad($data, 3, null);
+        $padded['a'] = 'changed';
+        $longer = array_pad($list, 3, null);
+        $longer[0] = 'changed';
+
+        self::assertSame(['a' => 'changed', 'b' => ['2', '3'], 0 => null], $padded);
+        self::assertSame(['changed', '3', null], $longer);
+        self::assertSame(['a' => '1', 'b' => ['2', '3']], $data);
     }
 
     #[Test]
