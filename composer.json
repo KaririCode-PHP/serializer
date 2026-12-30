@@ -33,7 +33,7 @@
         "ext-dom": "*",
         "ext-libxml": "*",
         "ext-mbstring": "*",
-        "kariricode/contract": "^2.16",
+        "kariricode/contract": "^2.16 || ^3.0",
         "kariricode/exception": "^3.0.1"
     },
     "suggest": {
@@ -98,7 +98,7 @@
                 "version": "5.0",
                 "level": 2
             },
-            "spec": "4.11.0",
+            "spec": "4.12.0",
             "error-code-range": "SER 3500–3599",
             "providers": [
                 "KaririCode\\Serializer\\Provider\\SerializerServiceProvider"

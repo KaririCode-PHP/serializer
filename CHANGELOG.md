@@ -6,6 +6,28 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+## [5.2.0] - 2026-12-30
+
+### Added
+
+- The package accepts `kariricode/contract` 3.0 next to 2.x: the constraint is
+  `^2.16 || ^3.0`. Contract 3.0 changes no type that this package uses, so
+  `src/` is the one of 5.1.0. With Contract 3.0, Composer installs
+  `kariricode/exception` 3.1 or later, the first release that accepts it.
+
+  **Upgrade note:** nothing to do for this package. Composer may now install
+  Contract 3.0, which removes 25 types and renames four queries. If your own
+  code uses the interfaces of `kariricode/contract`, require the major version
+  you need in your `composer.json`, for example
+  `"kariricode/contract": "^2.18"`. The steps to move are in
+  [Upgrade to Contract 3.0](https://github.com/KaririCode-PHP/contract/blob/v2.18.0/README.md#upgrade-to-contract-30).
+
+### Changed
+
+- The package declares KaririCode Specification 4.12.0
+  (`extra.kariricode.spec`), and its quality record is
+  [QD-V4120-COMPLIANCE](docs/quality/QD-V4120-COMPLIANCE.md).
+
 ## [5.1.0] - 2026-12-29
 
 ### Security
