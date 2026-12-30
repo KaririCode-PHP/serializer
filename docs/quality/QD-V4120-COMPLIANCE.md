@@ -49,11 +49,11 @@ reviewed the library in depth before.
 
 | Gate | Decision | What it rests on |
 |---|---|---|
-| G2, the content: C1–C5 of §17.1, the README rules of §17.2, and whether each document serves its kind (§17.6) | Accepted | Every changed sentence was compared with the code, the lock, the workflow, the tags of Contract and Exception and the text of Specification 4.12.0, together with the unchanged text around it; 124 local links and the documentation checks of DevKit show no error, and 52 examples run (2 are illustrative). Accepted with six small corrections of wording, one link and one count; none of them is about behavior. |
-| G3: a manual review for P0 issues | Accepted, no P0 | Independent judges (Python, Node and PHP itself) agreed with the readers on 640,000 JSON texts, 300,000 CSV texts and query strings and 144,000 property assignments, and on 60,000 XML documents except for 89 that break only the namespace rules; none of 187 hostile XML documents was accepted or opened a file. No P0: no data loss, no control bypassed, no wrong result, and no crash or endless loop within the default limits. |
+| G2, the content: C1–C5 of §17.1, the README rules of §17.2, and whether each document serves its kind (§17.6) | Accepted | Every changed sentence was compared with the code, the lock, the workflow, the tags of Contract and Exception and the text of Specification 4.12.0, together with the unchanged text around it; 124 local links and the documentation checks of DevKit show no error, and 52 examples run (2 are illustrative). Accepted with seven small corrections of texts; none of them is about behavior. |
+| G3: a manual review for P0 issues | Accepted, no P0 | Independent judges (Python, Node, PHP itself and models written from the documentation) agreed with the readers on 640,000 JSON texts, 300,000 CSV texts and query strings and 144,000 property assignments, and on 60,000 XML documents except for 89 that break only the namespace rules; none of 187 hostile XML documents was accepted or opened a file (PHP 8.4.21, libxml 2.9.14). No P0: no data loss, no control bypassed, no wrong result, and no crash or endless loop within the default limits. |
 | G4: the declared levels have evidence | Accepted | `composer.json`, README, SECURITY.md and SPEC-001 declare the same levels, and every test that the ASVS map names exists. For V1.2.10, V1.5.1, V1.5.3 and V15.3.3, eleven changes that break the control in a copy of the code each made the named tests fail. |
 
-The decision covers the commits after that revision as well: they add 6 corrections of documents in the reviewer's own words and this record,
+The decision covers the commits after that revision as well: they add 7 corrections of documents in the reviewer's own words and this record,
 and change nothing else.
 
 `src/` uses nine types of Contract, and they have the same code in 2.16.0 and 3.0.0. The reviewer ran the suites, apart from

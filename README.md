@@ -517,7 +517,7 @@ Historical release evidence (3.3.0), not a verdict for subsequent candidates:
 
 | Gate | Result |
 |---|---|
-| Tests | unit, integration and conformance suites; 100 % of lines covered |
+| Tests | 672 tests in the unit, integration and conformance suites |
 | Static analysis | PHPStan level max (strict and PHPUnit rules), Psalm error level 1 |
 | Mutation testing | MSI recorded in [QD-V480](docs/quality/QD-V480-COMPLIANCE.md) |
 | Instruction counts | the serialization lane within 1% of its baseline (§13.4) |
