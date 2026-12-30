@@ -27,10 +27,10 @@ src/
 │   ├── Encoder/    JsonEncoder, XmlEncoder, CsvEncoder, QueryStringEncoder
 │   └── Result/     SerializationResult
 ├── Event/          SerializationStartedEvent, SerializationCompletedEvent, Operation
-├── Exception/      SerializerCode, the marker SerializerException and ten final exceptions
+├── Exception/      SerializerCode, the marker SerializerException and eleven final exceptions
 ├── Integration/    SerializationProcessor (Processor and Serializer), DeserializationProcessor (Processor)
 ├── Provider/       SerializerServiceProvider (kariricode/contract ServiceProvider)
-└── ValueObject/    JsonObject
+└── ValueObject/    JsonObject, PlainDataSnapshot, ObservedJson, JsonNumberObservation
 ```
 
 ```

@@ -494,7 +494,7 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 
 ## Conformance
 
-The 5.x line declares KaririCode Specification 4.12.0, ARFA 1.3
+Version 5.2.0 declares KaririCode Specification 4.12.0, ARFA 1.3
 level 1 and ASVS 5.0 level 2. See the [quality record of this version](docs/quality/QD-V4120-COMPLIANCE.md) for the measured evidence, and the [ASVS security mapping](SECURITY.md#asvs-50). The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
 records the historical measured candidate and its independent evidence.
 The [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
@@ -542,7 +542,7 @@ the one exception to the promise below
 
 Version 5.2.0 also accepts `kariricode/contract` 3.0 and changes nothing else.
 Composer may then install Contract 3.0 in a project that does not ask for a
-version. If your own code uses the interfaces of `kariricode/contract`, require
+version. If your own code uses types of `kariricode/contract`, require
 the major version you need in your `composer.json`;
 [Upgrade to Contract 3.0](https://github.com/KaririCode-PHP/contract/blob/v2.18.0/README.md#upgrade-to-contract-30)
 has the steps to move.

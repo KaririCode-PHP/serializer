@@ -3,7 +3,7 @@
 This document preserves historical compatibility experiments. The final
 5.0.0 dependency requirement is Exception `^3.0.1`; see the
 [strict migration successor](#strict-migration-successor) and the
-[5.0.0 quality record](QD-V4110-COMPLIANCE.md).
+[5.0.0 quality record](https://github.com/KaririCode-PHP/serializer/blob/v5.0.0/docs/quality/QD-V4110-COMPLIANCE.md).
 
 The signed Serializer v4.0.1 manifest required Exception `^2.1.10`, which
 prevented Composer from resolving Exception v3.0.0 in consumers sharing

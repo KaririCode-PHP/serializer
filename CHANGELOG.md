@@ -17,7 +17,7 @@ and the project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
   **Upgrade note:** nothing to do for this package. Composer may now install
   Contract 3.0, which removes 25 types and renames four queries. If your own
-  code uses the interfaces of `kariricode/contract`, require the major version
+  code uses types of `kariricode/contract`, require the major version
   you need in your `composer.json`, for example
   `"kariricode/contract": "^2.18"`. The steps to move are in
   [Upgrade to Contract 3.0](https://github.com/KaririCode-PHP/contract/blob/v2.18.0/README.md#upgrade-to-contract-30).
