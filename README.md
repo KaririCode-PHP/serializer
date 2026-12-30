@@ -6,7 +6,7 @@
 [![License](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 [![ARFA](https://img.shields.io/badge/ARFA-1.3%20level%201-blue)](#conformance)
 [![ASVS](https://img.shields.io/badge/ASVS-5.0%20level%202-blue)](SECURITY.md)
-[![Spec](https://img.shields.io/badge/Spec-4.11.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.11.0)
+[![Spec](https://img.shields.io/badge/Spec-4.12.0-blue)](https://github.com/KaririCode-PHP/specification/releases/tag/v4.12.0)
 
 Serializes to JSON, XML, CSV and query strings, refusing what a format cannot hold instead of dropping it.
 
@@ -105,8 +105,10 @@ Contract inspection ports, and the Framework is optional.
 
 PHP `^8.4` with `ext-dom`, `ext-libxml`, and `ext-mbstring` (PHP 8.4 and
 8.5 are the tested versions). Composer resolves `kariricode/contract` ^2.16
-and `kariricode/exception` ^3.0.1. The committed development lock
-uses Exception 3.0.1. Exception 2.x is end-of-life and is no longer accepted
+or ^3.0, and `kariricode/exception` ^3.0.1. With Contract 3.0 it installs
+Exception 3.1 or later, the first release that accepts it. CI runs the suites
+with the versions of the committed lock, Contract 3.0.0 and Exception 3.1.0,
+and with the lowest ones. Exception 2.x is end-of-life and is no longer accepted
 in the 5.x line. Applications must migrate to the maintained 3.x line.
 No framework or DevKit dependency is required at application runtime.
 
@@ -492,8 +494,8 @@ reads instead of the message: `$format`, `$parameter`, `$path`,
 
 ## Conformance
 
-The 5.x line declares KaririCode Specification 4.11.0, ARFA 1.3
-level 1 and ASVS 5.0 level 2. See the [quality record of this version](docs/quality/QD-V4110-COMPLIANCE.md) for the measured evidence, and the [ASVS security mapping](SECURITY.md#asvs-50). The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
+Version 5.2.0 declares KaririCode Specification 4.12.0, ARFA 1.3
+level 1 and ASVS 5.0 level 2. See the [quality record of this version](docs/quality/QD-V4120-COMPLIANCE.md) for the measured evidence, and the [ASVS security mapping](SECURITY.md#asvs-50). The [4.0.0 quality record](docs/quality/QD-V4103-COMPLIANCE.md)
 records the historical measured candidate and its independent evidence.
 The [4.0.1 combined verification record](docs/quality/QD-V4103-PATCH-4101.md)
 identifies the measured source and separates local, hosted and independent
@@ -501,7 +503,7 @@ controls. Declaring a standard is not a new admission verdict.
 
 | Standard | Declared in `composer.json` |
 |---|---|
-| KaririCode Specification | 4.11.0 |
+| KaririCode Specification | 4.12.0 |
 | ARFA | 1.3, level 1 |
 | OWASP ASVS | 5.0, level 2 |
 | Error codes | SER 3500–3599 |
@@ -515,7 +517,7 @@ Historical release evidence (3.3.0), not a verdict for subsequent candidates:
 
 | Gate | Result |
 |---|---|
-| Tests | unit, integration and conformance suites; 100 % of lines covered |
+| Tests | 672 tests in the unit, integration and conformance suites |
 | Static analysis | PHPStan level max (strict and PHPUnit rules), Psalm error level 1 |
 | Mutation testing | MSI recorded in [QD-V480](docs/quality/QD-V480-COMPLIANCE.md) |
 | Instruction counts | the serialization lane within 1% of its baseline (§13.4) |
@@ -538,23 +540,29 @@ with tens of thousands of bracket pairs was read as one flat key. That refusal i
 the one exception to the promise below
 ([ADR-008](docs/adr/ADR-008-csv-and-query-strings-without-losses.md)).
 
+Version 5.2.0 also accepts `kariricode/contract` 3.0 and changes nothing else.
+Composer may then install Contract 3.0 in a project that does not ask for a
+version. If your own code uses types of `kariricode/contract`, require
+the major version you need in your `composer.json`;
+[Upgrade to Contract 3.0](https://github.com/KaririCode-PHP/contract/blob/v2.18.0/README.md#upgrade-to-contract-30)
+has the steps to move.
+
 Version 4.0.1 is a patch within the 4.x API;
 its two traversal optimizations do not change public signatures, canonical
 bytes, observation semantics or documented refusals. Migration from 3.x
 requires the published 4.0.0 breaking-change review, notably the detached
 result data, named exception factories and registry failure types.
 
-Types tagged `@api` are covered by the compatibility promise within each major version: releases neither remove or rename covered elements nor break their signatures or documented exception contracts (KaririCode Specification 4.11.0 §32.3). Types tagged `@internal` carry no compatibility promise; any `@experimental` type may change in a minor release with upgrade notes. [ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) describes the breaking changes in the 4.0.0 major line. Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
+Types tagged `@api` are covered by the compatibility promise within each major version: releases neither remove or rename covered elements nor break their signatures or documented exception contracts (KaririCode Specification 4.12.0 §32.3). Types tagged `@internal` carry no compatibility promise; any `@experimental` type may change in a minor release with upgrade notes. [ADR-012](docs/adr/ADR-012-remove-legacy-exception-construction.md) describes the breaking changes in the 4.0.0 major line. Message texts, performance and cache or serialized formats are not part of the promise, except the text `CanonicalJson` writes: RFC 8785 fixes it, and stored digests depend on it (ADR-010).
 
 ## Development
 
 The tools come from
 [KaririCode Devkit](https://github.com/KaririCode-PHP/devkit) (`kcode`); nothing
-is in `require-dev`. The current development CI verifies the exact pinned DevKit 1.15.0
-artifact for Specification 4.11.0. Historical 4.0.1 measurements used
-DevKit 1.14.2; they are retained in their quality record. Verify the release artifact,
-signed tag and build provenance before running it. The runtime dependency lock and CI provenance pins are updated for 5.0.0; the toolchain package lock, gate thresholds and performance
-reference remain unchanged.
+is in `require-dev`. CI verifies and runs the exact pinned DevKit 1.15.0 artifact.
+Historical 4.0.1 measurements used DevKit 1.14.2; they are retained in their
+quality record. Verify the release artifact, signed tag and build provenance
+before running it.
 
 ```bash
 composer install   # the runtime dependencies

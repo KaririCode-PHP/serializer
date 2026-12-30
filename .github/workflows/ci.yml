@@ -1,4 +1,4 @@
-# Development target of the KaririCode Specification 4.11 (§13.3, §29.1) and the
+# Development target of the KaririCode Specification 4.12 (§13.3, §29.1) and the
 # supply chain of §32, through
 # KaririCode Devkit with the root configs (ADR-007). Actions are pinned by
 # commit SHA, with the release each pin resolves to in a comment; kcode is

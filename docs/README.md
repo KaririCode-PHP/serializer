@@ -44,7 +44,8 @@ kariricode/contract container ─► SerializerServiceProvider: registry, engine
 | [CONFORMANCE-V4100-DISPOSITION](quality/CONFORMANCE-V4100-DISPOSITION.md) | The conformance review of 4.0.0 against Specification 4.10.0 |
 | [ASVS-V5-L2-DISPOSITION](quality/ASVS-V5-L2-DISPOSITION.md) | Component-level ASVS 5.0 L2 evidence and open requirements |
 | [Strict JSON reader performance study](quality/STRICT-JSON-READER-PERFORMANCE-STUDY.md) | The instruction regression a consumer measured in the strict reader, and its correction in 4.0.1 |
-| [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md) | Quality record of this version against Specification 4.11.0 |
+| [QD-V4120-COMPLIANCE](quality/QD-V4120-COMPLIANCE.md) | Quality record of this version against Specification 4.12.0 |
+| [QD-V4110-COMPLIANCE](quality/QD-V4110-COMPLIANCE.md) | Quality record of 5.1.0 against Specification 4.11.0 |
 | [QD-V4103-COMPLIANCE](quality/QD-V4103-COMPLIANCE.md) | Quality record of 4.0.0 against Specification 4.10.3 |
 | [QD-V4100-COMPLIANCE](quality/QD-V4100-COMPLIANCE.md) | Measurements taken before 4.0.0 against Specification 4.10.0 |
 | [QD-V480-COMPLIANCE](quality/QD-V480-COMPLIANCE.md) | Measured gate results of 3.3.0 against Specification 4.8.1 |

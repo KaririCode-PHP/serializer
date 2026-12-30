@@ -2,8 +2,8 @@
 
 Part of the KaririCode Framework. Security baseline: OWASP ASVS 5.0
 level 2 (`extra.kariricode.asvs` in `composer.json`), KaririCode
-Specification 4.11.0 §20–§24 and §32. The
-[quality record](docs/quality/QD-V4110-COMPLIANCE.md) holds the measurements and
+Specification 4.12.0 §20–§24 and §32. The
+[quality record](docs/quality/QD-V4120-COMPLIANCE.md) holds the measurements and
 the decisions of this release; those of
 [4.0.0](docs/quality/QD-V4103-COMPLIANCE.md) and
 [4.0.1](docs/quality/QD-V4103-PATCH-4101.md) are kept.
@@ -177,7 +177,7 @@ ASVS 5.0 V15.1.1; V15.2.1 requires separate evidence against these dates.
 - The toolchain is pinned in `devkit.php`; CI installs kcode with a
   verified checksum, pins every action by its full commit SHA and runs
   the dependency review on pull requests.
-- Release tags are created and signed by the maintainer (Specification 4.11.0 §32.2).
+- Release tags are created and signed by the maintainer (Specification 4.12.0 §32.2).
 
 ## Hardening checklist for applications
 
